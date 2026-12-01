@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from radar_view import radar_page
 
+# Keep a rolling 48-hour display through delayed scheduled publications.
+PUBLISH_HORIZON_HOURS = 72
+
 
 def replace_once(text, old, new):
     if text.count(old) != 1:
@@ -112,10 +115,10 @@ def publish_forecast(service, report, output, now, global_frames=None):
         snapshot = dict(status='ready',units='mm/h',model_run=first['model_run'],
                         fetched_at=sources.get(provider, {}).get('fetched_at', report['fetched_at']),resolution_km=first['resolution_km'],
                         bounds=first['bounds'],frames=source_frames)
-        for frame in RegionalForecastMaps._frames(snapshot,provider,now,54):
+        for frame in RegionalForecastMaps._frames(snapshot,provider,now,PUBLISH_HORIZON_HOURS):
             selected[frame['time']]=frame
     frames = sorted(selected.values(),key=lambda f:f['time'])
-    if (not frames or frames[0]['time']>now or frames[-1]['time']<now+54*3600 or
+    if (not frames or frames[0]['time']>now or frames[-1]['time']<now+PUBLISH_HORIZON_HOURS*3600 or
             any(b['time']-a['time']!=3600 for a,b in zip(frames,frames[1:]))):
         raise ValueError('A complete buffered forecast is required for publication')
     world = {}
@@ -188,7 +191,7 @@ def build(output, cache, timeout=600):
     from forecast_maps import ForecastMaps
     from global_forecast import CachedGFSReader, WorldTiles
     reader=CachedGFSReader(cache/'gfs-records')
-    service=RegionalForecastMaps(gfs=ForecastMaps(reader=reader,horizon_hours=54),horizon_hours=54)
+    service=RegionalForecastMaps(gfs=ForecastMaps(reader=reader,horizon_hours=PUBLISH_HORIZON_HOURS),horizon_hours=PUBLISH_HORIZON_HOURS)
     world=WorldTiles(output/'data/world',reader=reader)
     deadline=time.monotonic()+timeout
     while True:
@@ -198,7 +201,7 @@ def build(output, cache, timeout=600):
         if report.get('coverage_complete') and not report.get('updating'):
             gfs=service.gfs.snapshot()
             if gfs.get('status')=='ready'and gfs.get('coverage_complete')and not gfs.get('updating'):
-                global_frames=world.prepare(gfs,time.time())
+                global_frames=world.prepare(gfs,time.time(),horizon_hours=PUBLISH_HORIZON_HOURS)
                 # A build can cross an hourly/model boundary. Prepare its new
                 # endpoint before publishing instead of shortening the buffer.
                 report=service.snapshot()

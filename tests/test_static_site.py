@@ -1,5 +1,6 @@
 """Static publication must preserve forecast identity and survive failed builds."""
 import hashlib
+from datetime import datetime, timezone
 from io import BytesIO
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ from unittest.mock import patch
 from PIL import Image
 from forecast_maps import ForecastMaps
 from forecast_service import RegionalForecastMaps, HOUR
-from static_site.export import build, publish_forecast, static_html
+from static_site.export import build, publish_forecast, static_html, PUBLISH_HORIZON_HOURS
 from test_forecast_service import Provider, report, RUN, NOW
 
 
@@ -23,23 +24,23 @@ def png():
 class StaticPublicationTests(unittest.TestCase):
     def service(self, **kwargs):
         service = RegionalForecastMaps(
-            gfs=Provider(report(last=61)), arome=Provider(report('arome')),
-            clock=lambda: NOW, horizon_hours=54, **kwargs)
+            gfs=Provider(report(last=79)), arome=Provider(report('arome')),
+            clock=lambda: NOW, horizon_hours=PUBLISH_HORIZON_HOURS, **kwargs)
         service.image = lambda name: png()
         return service
 
-    def test_buffer_keeps_a_complete_48_hours_between_hourly_publications(self):
+    def test_buffer_keeps_a_complete_48_hours_through_scheduling_delays(self):
         service = self.service()
         buffered = service.snapshot()
         self.assertTrue(buffered['coverage_complete'])
-        self.assertGreaterEqual(buffered['frames'][-1]['time'], NOW + 54*HOUR)
-        for later in (NOW, NOW+HOUR, NOW+5*HOUR):
+        self.assertGreaterEqual(buffered['frames'][-1]['time'], NOW + PUBLISH_HORIZON_HOURS*HOUR)
+        for later in (NOW, NOW+HOUR, NOW+5*HOUR, NOW+10*HOUR, NOW+17*HOUR):
             self.assertGreaterEqual(buffered['frames'][-1]['time'], later+48*HOUR)
         default = RegionalForecastMaps(gfs=service.gfs, arome=service.arome,
                                       clock=lambda: NOW).snapshot()
         self.assertEqual(default['horizon_hours'], 48)
         self.assertEqual(default['forecast_until'], int(NOW+48*HOUR))
-        self.assertEqual(len(buffered['frames'])-len(default['frames']), 6)
+        self.assertEqual(len(buffered['frames'])-len(default['frames']), PUBLISH_HORIZON_HOURS-48)
 
     def test_bounded_horizon_rejects_invalid_values(self):
         for value in (True, 47, 73, 54.0, '54'):
@@ -139,6 +140,31 @@ class StaticPublicationTests(unittest.TestCase):
                 build(output,output/'cache')
                 self.assertEqual(factory.return_value.snapshot.call_count,3)
                 self.assertEqual(publish.call_args.args[1]['source'],'regional update')
+
+    def test_build_keeps_global_tiles_and_regional_frames_on_the_same_buffer(self):
+        from global_forecast import WorldTiles, BOUNDS, MAX_ZOOM, TILE_SIZE, STYLE
+        class SampleRegional(RegionalForecastMaps):
+            def __init__(self, **kwargs):
+                source=report(last=79)
+                source.update(coverage_complete=True,updating=False)
+                super().__init__(gfs=Provider(source),arome=Provider(report('arome')),
+                    clock=lambda:NOW,horizon_hours=kwargs['horizon_hours'])
+                self.image=lambda name:png()
+        def descriptor(run,stamp):
+            cycle=datetime.fromtimestamp(run,timezone.utc).strftime('%Y%m%d%H')
+            step=(stamp-run)//3600
+            return dict(time=stamp,model_run=run,fetched_at=NOW,bounds=BOUNDS,
+                units='mm/h',max_zoom=MAX_ZOOM,tile_size=TILE_SIZE,
+                url_template=f'data/world/{cycle}-{step:03d}-{STYLE}/{{z}}/{{x}}/{{y}}.png')
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory);world=WorldTiles(output/'data/world')
+            world.directory.mkdir(parents=True)
+            with patch('static_site.export.write_shell'),patch('static_site.export.time.time',return_value=NOW),patch('forecast_service.RegionalForecastMaps',SampleRegional),patch('global_forecast.WorldTiles',return_value=world),patch.object(world,'frame',side_effect=descriptor):
+                result=build(output,output/'cache',timeout=5)
+            self.assertEqual(len(result['frames']),74)
+            self.assertTrue(result['global_coverage'])
+            self.assertGreaterEqual(result['available_until'],NOW+72*3600)
+
 
 
 if __name__=='__main__':unittest.main()

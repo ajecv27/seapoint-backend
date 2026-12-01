@@ -30,10 +30,13 @@ inactivity; monitor Actions and re-enable the workflow if needed.
 
 ## Publication and freshness
 
-The build prepares 54 hours of hourly frames to leave a six-hour buffer around
+The build prepares 72 hours of hourly frames to leave a larger stored buffer around
 the rolling 48-hour display. Each manifest keeps source/model issue times, fetch
 times, per-provider bounds and precipitation period semantics. The build does
-not label an old forecast as newly issued. AROME supplies regional detail where
+not label an old forecast as newly issued. The existing 24-hour model-age limit
+still applies, so the usable buffer also depends on the source issue time.
+The longer buffer covers delayed scheduled jobs; it is not a promise of newer
+source data or guaranteed hourly publication. AROME supplies regional detail where
 available; GFS supplies remaining hours. Sources are not morphed across models.
 
 Every PNG is decoded and checked before the manifest switches. A failed build
@@ -73,7 +76,7 @@ measure weather accuracy or mobile network latency.
 The published player now combines a global NOAA GFS tile field with the existing
 regional forecast PNGs. Global Web Mercator coverage spans 85.05°S–85.05°N and
 all longitudes. The static builder prepares hourly global XYZ tiles at zooms
-0–4 for the same 54-hour buffer; the app shows a rolling 48 hours. The original
+0–4 for the same 72-hour stored buffer; the app shows a rolling 48 hours. The original
 0.25-degree GFS grid is sampled for display, without adding forecast resolution.
 The same validated GRIB record is reused by regional and global renders.
 

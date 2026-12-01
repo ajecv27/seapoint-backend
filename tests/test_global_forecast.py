@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 from global_forecast import BOUNDS,CachedGFSReader,WorldTiles,world_image
 from forecast_service import RegionalForecastMaps
-from static_site.export import publish_forecast
+from static_site.export import publish_forecast, PUBLISH_HORIZON_HOURS
 from test_forecast_service import Provider,report,RUN,NOW
 from test_static_site import png
 
@@ -112,8 +112,19 @@ class GlobalForecastTests(unittest.TestCase):
                     with self.assertRaises(ValueError):world.prepare(bad,NOW)
                     make.assert_not_called()
 
+    def test_global_buffer_can_cover_the_full_static_publication_horizon(self):
+        with tempfile.TemporaryDirectory() as directory:
+            world=WorldTiles(directory)
+            with patch.object(world,'frame',side_effect=self.descriptor) as make:
+                frames=world.prepare(report(last=79),NOW,horizon_hours=PUBLISH_HORIZON_HOURS)
+                self.assertGreaterEqual(frames[-1]['time'],NOW+PUBLISH_HORIZON_HOURS*3600)
+                self.assertEqual(len(frames),74)
+                self.assertEqual(make.call_count,74)
+            for invalid in (True,47,73):
+                with self.assertRaises(ValueError):world.prepare(report(last=79),NOW,horizon_hours=invalid)
+
     def test_publication_combines_global_coverage_with_fine_regional_source(self):
-        service=RegionalForecastMaps(gfs=Provider(report(last=61)),arome=Provider(report('arome')),clock=lambda:NOW,horizon_hours=54)
+        service=RegionalForecastMaps(gfs=Provider(report(last=79)),arome=Provider(report('arome')),clock=lambda:NOW,horizon_hours=PUBLISH_HORIZON_HOURS)
         service.image=lambda name:png();data=service.snapshot()
         descriptors=[self.descriptor(RUN,frame['time'])for frame in data['frames']]
         with tempfile.TemporaryDirectory()as directory:

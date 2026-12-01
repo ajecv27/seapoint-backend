@@ -141,10 +141,12 @@ class WorldTiles:
                 'period_seconds':0,'value_semantics':'instantaneous_rate',
                 'bounds':BOUNDS,'tile_size':TILE_SIZE,'max_zoom':self.max_zoom}
 
-    def prepare(self, snapshot, now):
+    def prepare(self, snapshot, now, horizon_hours=54):
+        if type(horizon_hours) is not int or not 48 <= horizon_hours <= 72:
+            raise ValueError('Global horizon must be between 48 and 72 hours')
         from forecast_service import RegionalForecastMaps
-        frames=RegionalForecastMaps._frames(snapshot,'noaa-gfs',now,54)
-        if (not frames or frames[0]['time']>now or frames[-1]['time']<now+54*3600 or
+        frames=RegionalForecastMaps._frames(snapshot,'noaa-gfs',now,horizon_hours)
+        if (not frames or frames[0]['time']>now or frames[-1]['time']<now+horizon_hours*3600 or
             any(b['time']-a['time']!=3600 for a,b in zip(frames,frames[1:]))):
             raise ValueError('Global source does not provide complete buffered coverage')
         result=[]
