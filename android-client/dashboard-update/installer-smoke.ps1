@@ -1,7 +1,8 @@
+param([string]$UpdateFile = '../dashboard-demo-update.ps1')
 # Synthetic sources exercise the hash installer without disclosing app source.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
-$installerPath = Join-Path $PSScriptRoot '../dashboard-demo-update.ps1'
+$installerPath = Join-Path $PSScriptRoot $UpdateFile
 $installer = [IO.File]::ReadAllText($installerPath)
 $tokens = $null
 $errors = $null
@@ -39,7 +40,8 @@ try {
         [IO.File]::WriteAllBytes($path, $entry.Value)
     }
     Set-Location -LiteralPath $root
-    $fault = $fixtureInstaller.Replace('# WRITE_DASHBOARD_TARGET', "if (`$item.Relative -eq 'lib/weather_freshness.dart') { throw 'simulated write failure' }`n# WRITE_DASHBOARD_TARGET")
+    $faultPath = $definitions[-1].path
+    $fault = $fixtureInstaller.Replace('# WRITE_DASHBOARD_TARGET', "if (`$item.Relative -eq '$faultPath') { throw 'simulated write failure' }`n# WRITE_DASHBOARD_TARGET")
     $rejected = $false
     try { & ([scriptblock]::Create($fault)) } catch { $rejected = $true }
     if (!$rejected) { throw 'Injected write failure was not rejected.' }
@@ -74,7 +76,9 @@ try {
     $backups = @(Get-ChildItem -LiteralPath (Join-Path $root '.seapoint-backups') -Directory)
     if ($backups.Count -ne 1) { throw 'Expected one successful backup directory.' }
     foreach ($mode in @('content', 'before_sha256')) {
-        $definition = @($definitions | Where-Object { $null -ne $_.PSObject.Properties[$mode] })[0]
+        $candidates = @($definitions | Where-Object { $null -ne $_.PSObject.Properties[$mode] })
+        if ($candidates.Count -eq 0) { continue }
+        $definition = $candidates[0]
         $path = Join-Path $root $definition.path
         $original = [IO.File]::ReadAllBytes($path)
         try {

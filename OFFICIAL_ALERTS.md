@@ -1,7 +1,8 @@
 # Official weather alert coverage
 
 The feed checks four official marine products (small-craft and high-surf advisory/
-warning) and six verified official tropical/flood statement URLs. It recognizes
+warning), six official tropical/flood statement URLs, and the Met Office's
+WMO-registered CAP active-alert channel. It recognizes
 local tropical-storm/hurricane watches and warnings, flood products, and separate
 Antigua/Barbuda alert levels. An old public page is not proof of an active alert.
 Issue time, validity, explicit locality, operative wording and cancellation are
@@ -52,3 +53,38 @@ when serving cached results.
 Some official tropical/flood pages retain old documents. Reading those pages
 successfully is not proof of a current all-clear. Missing verification remains
 separate from a verified empty alert list.
+
+## Current CAP alerts and archived statements
+
+The [WMO authority register](https://alertingauthority.wmo.int/authorities.php?recId=311)
+lists the Antigua and Barbuda Meteorological Service's primary CAP feed at
+`https://atg-primary.capews.com/capews/public/atom?type=cap`. Its country backup is
+`https://atg-secondary.capews.com/capews/public/atom?type=cap`. Both use the same
+public active-alert format; the backup also serves historical CAP messages from
+the verified `ABMS_Met_Office` sender. Feeds are fetched in parallel, with valid
+mirror entries merged so an empty counterpart cannot hide another warning.
+
+A complete active feed must have the expected Atom identity and a generated
+timestamp less than ten minutes old. A one-minute clock allowance covers feed
+generation during the request. Stale, malformed, paginated or unreachable feeds
+cannot establish absence. Document links are limited to the official country
+CAP hosts and public CAP paths. XML entity declarations are rejected.
+
+Only Actual/Public Met Office messages become weather alerts. Tests, exercises,
+private messages and other issuers do not. Locality, issue/effective/expiry times,
+updates and exact cancellation references are checked. A forecast hazard's onset
+does not hide a warning already in effect. Unexpired known warnings survive a
+later feed outage with their original observation clocks.
+
+Static tropical/flood statements more than three days old may be classified as
+archived only when corroborated by the current, completely readable active feed.
+The original statement's issue time remains unchanged; `verification_source`
+and `verification_url` record the corroboration. Current active HTML/PDF warnings
+are preserved. Recent stale, failed or unreadable statement checks remain unknown.
+Marine cautions in the daily synopsis remain separate from formal alerts.
+
+The server correction works with the installed dashboard. The small
+`android-client/official-alerts-update.ps1` client update also allows future alert
+links to open the official CAP detail pages and labels their source in the
+existing diagnostics. It changes only the reviewed alert helper, uses file
+checksums and backups, and includes no original private source code.

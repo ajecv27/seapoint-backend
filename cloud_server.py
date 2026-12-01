@@ -18,6 +18,7 @@ from pypdf import PdfReader
 from forecast_runtime import ForecastRuntime
 from marine_routing.runtime import RoutingRuntime
 from official_alerts import OfficialAlertService, parse_marine_locations, parse_marine_cancellations
+from cap_alerts import load_cap_alerts
 from official_weather import OfficialWeatherService
 from basemap_service import basemap_document
 from tide_service import TideService, TideUnavailable
@@ -1290,7 +1291,7 @@ def load_official_marine_alerts():
     return results
 
 
-OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts)
+OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts, cap_loader=load_cap_alerts)
 OFFICIAL_WEATHER = OfficialWeatherService()
 
 

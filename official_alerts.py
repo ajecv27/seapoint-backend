@@ -354,11 +354,12 @@ def _fetch(url):
 
 class OfficialAlertService:
     """Five-minute, singleflight aggregation over the supported official sources."""
-    def __init__(self, marine_loader, fetcher=None, clock=None, cache_ttl=300):
+    def __init__(self, marine_loader, fetcher=None, clock=None, cache_ttl=300, cap_loader=None):
         self.marine_loader = marine_loader
         self.fetcher = fetcher or _fetch
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.cache_ttl = cache_ttl
+        self.cap_loader = cap_loader
         self._lock = threading.Lock()
         self._snapshot = None
         self._cached_at = None
@@ -423,18 +424,46 @@ class OfficialAlertService:
                 bounds = [_from_iso(value.get(field)) for value in self._snapshot["checked"].values() if value.get("alerts") for field in ("expires", "fresh_until")]
                 bounds += [_from_iso(value.get('starts')) for value in self._snapshot['checked'].values()
                            if value.get('reason') == 'not_started']
+                bounds += [_from_iso(value.get('fresh_until')) for key, value in self._snapshot['checked'].items()
+                           if key == 'cap:feed' or value.get('verification_source') == 'cap:feed']
                 crossed = any(value.get('reason') == 'validity_boundary_crossed'
                               for value in self._snapshot['checked'].values())
                 if not crossed and all(bound is None or now < bound for bound in bounds):
                     return deepcopy(self._snapshot)
-            with ThreadPoolExecutor(max_workers=5) as executor:
+            with ThreadPoolExecutor(max_workers=8) as executor:
                 marine = executor.submit(self._marine, now)
+                cap = executor.submit(self.cap_loader, now=now) if self.cap_loader else None
                 futures = {key: executor.submit(self._statement, url, now) for key, url in SOURCES.items()}
                 checked = marine.result()
                 checked.update({key: future.result() for key, future in futures.items()})
+                if cap is not None:
+                    try:
+                        checked.update(cap.result())
+                    except Exception:
+                        checked['cap:feed'] = _check('unknown', 'cap_feed_unavailable',
+                            'https://atg-primary.capews.com/capews/public/atom?type=cap')
             # A source can cross an alert start/expiry while its HTTP request
             # is in flight. Classify at response time, not request-start time.
             now = _aware(self.clock())
+            feed = checked.get('cap:feed', {})
+            feed_limit = _from_iso(feed.get('fresh_until'))
+            cap_complete = (feed.get('state') == 'inactive' and feed_limit is not None and now < feed_limit and
+                            not any(value['state'] == 'unknown' for key, value in checked.items() if key.startswith('cap:')))
+            if feed_limit is not None and now >= feed_limit:
+                feed.update(state='unknown', active=False, reason='stale_cap_feed')
+            if cap_complete:
+                # Static statement URLs keep old storms/floods online indefinitely.
+                # A fresh, complete active CAP feed corroborates that these old
+                # records are archived. Failed/recent/unreadable statements remain
+                # unknown; a current active HTML/PDF warning is never suppressed.
+                for key, result in checked.items():
+                    issued = _from_iso(result.get('issued'))
+                    if (key.startswith(('tropical:', 'flood:')) and result['state'] == 'unknown' and
+                            result['reason'] == 'stale_bulletin' and issued is not None and
+                            now - issued > timedelta(days=3)):
+                        result.update(state='inactive', active=False, reason='archived_statement', alerts=[],
+                            archive_fresh_until=result.get('fresh_until'), fresh_until=feed['fresh_until'],
+                            verification_source='cap:feed', verification_url=feed['url'])
             for result in checked.values():
                 expires = _from_iso(result.get('expires'))
                 fresh_until = _from_iso(result.get('fresh_until'))
@@ -449,6 +478,8 @@ class OfficialAlertService:
             # A failed PDF has no per-island checks. Preserve its prior source
             # identities as unknown so bounded retention still applies.
             for key, old in previous.items():
+                if key.startswith('cap:') and key != 'cap:feed' and key not in checked and feed.get('state') == 'unknown':
+                    checked[key] = _check('unknown', 'cap_feed_unavailable', old['url'])
                 if key in checked or not key.startswith("marine:") or not key.endswith((":Antigua", ":Barbuda")):
                     continue
                 base = key.rsplit(":", 1)[0]
