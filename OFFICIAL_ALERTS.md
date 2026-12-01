@@ -32,3 +32,23 @@ injected clocks/readers; live-source checks verify old/foreign products cannot
 become current local warnings. No extra dependency or API key is required.
 
 Run `python -m unittest discover -s tests -p 'test_*.py'` with existing dependencies.
+
+## Official forecast freshness
+
+`GET /official-weather` exposes the current Antigua Met Office national forecast
+with its original `issued_at` and `valid_until`, separate retrieval/check times,
+cache age and source age. Initial refresh returns HTTP 202 immediately; a current
+forecast returns 200. A failed refresh keeps a still-valid saved report with
+`status: stale`; an expired or unverified report is not advertised as current.
+Conditional HTTP revalidation does not rewrite the bulletin's issue time.
+
+The existing `/bulletin` HTML endpoint shares the same five-minute source cache.
+Concurrent requests share a refresh. Marine cautions in the daily forecast are
+preserved as forecast prose, separately from formally verified alert products.
+Commented-out and non-official marine links cannot override visible official
+links. Alert start and expiry boundaries are checked at response time as well as
+when serving cached results.
+
+Some official tropical/flood pages retain old documents. Reading those pages
+successfully is not proof of a current all-clear. Missing verification remains
+separate from a verified empty alert list.

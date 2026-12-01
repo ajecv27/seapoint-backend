@@ -426,5 +426,45 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(service.snapshot()['alerts'], [])
 
 
+
+
+class AlertRefreshBoundaryTests(unittest.TestCase):
+    def test_future_start_invalidates_cache_before_five_minutes(self):
+        current=[NOW]
+        def fetch(url):
+            return (statement('A HURRICANE WARNING IS IN EFFECT FOR ANTIGUA FROM 12:01 PM TODAY UNTIL 2 PM TODAY.')
+                    if url==SOURCES['tropical:warning'] else inactive_pages())
+        service=OfficialAlertService(inactive_marine,fetcher=fetch,clock=lambda:current[0])
+        self.assertEqual(service.snapshot()['alerts'],[])
+        current[0]+=timedelta(minutes=2)
+        self.assertIn('Hurricane Warning — Antigua',service.snapshot()['alerts'])
+
+    def test_expiry_during_fetch_is_checked_at_response_time(self):
+        current=[NOW]
+        def fetch(url):
+            if url==SOURCES['tropical:warning']:
+                current[0]=NOW+timedelta(minutes=2)
+                return statement('A HURRICANE WARNING IS IN EFFECT FOR ANTIGUA UNTIL 12:01 PM TODAY.')
+            return inactive_pages()
+        service=OfficialAlertService(inactive_marine,fetcher=fetch,clock=lambda:current[0])
+        result=service.snapshot()
+        self.assertEqual(result['alerts'],[])
+        self.assertEqual(result['checked']['tropical:warning']['reason'],'expired')
+        self.assertEqual(result['checked_at'],current[0].isoformat())
+
+    def test_start_crossed_during_fetch_is_unverified_then_rechecked_immediately(self):
+        current=[NOW]
+        def fetch(url):
+            if url==SOURCES['tropical:warning']:
+                current[0]=NOW+timedelta(minutes=2)
+                return statement('A HURRICANE WARNING IS IN EFFECT FOR ANTIGUA FROM 12:01 PM TODAY UNTIL 2 PM TODAY.')
+            return inactive_pages()
+        service=OfficialAlertService(inactive_marine,fetcher=fetch,clock=lambda:current[0])
+        first=service.snapshot()
+        self.assertEqual(first['checked']['tropical:warning']['reason'],'validity_boundary_crossed')
+        self.assertEqual(first['status'],'partial')
+        self.assertIn('Hurricane Warning — Antigua',service.snapshot()['alerts'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -421,13 +421,30 @@ class OfficialAlertService:
             now = _aware(self.clock())
             if self._snapshot is not None and 0 <= (now - self._cached_at).total_seconds() < self.cache_ttl:
                 bounds = [_from_iso(value.get(field)) for value in self._snapshot["checked"].values() if value.get("alerts") for field in ("expires", "fresh_until")]
-                if all(bound is None or now < bound for bound in bounds):
+                bounds += [_from_iso(value.get('starts')) for value in self._snapshot['checked'].values()
+                           if value.get('reason') == 'not_started']
+                crossed = any(value.get('reason') == 'validity_boundary_crossed'
+                              for value in self._snapshot['checked'].values())
+                if not crossed and all(bound is None or now < bound for bound in bounds):
                     return deepcopy(self._snapshot)
             with ThreadPoolExecutor(max_workers=5) as executor:
                 marine = executor.submit(self._marine, now)
                 futures = {key: executor.submit(self._statement, url, now) for key, url in SOURCES.items()}
                 checked = marine.result()
                 checked.update({key: future.result() for key, future in futures.items()})
+            # A source can cross an alert start/expiry while its HTTP request
+            # is in flight. Classify at response time, not request-start time.
+            now = _aware(self.clock())
+            for result in checked.values():
+                expires = _from_iso(result.get('expires'))
+                fresh_until = _from_iso(result.get('fresh_until'))
+                starts = _from_iso(result.get('starts'))
+                if result['state'] == 'active' and expires is not None and now >= expires:
+                    result.update(state='inactive', active=False, reason='expired', alerts=[])
+                elif result['state'] == 'active' and fresh_until is not None and now >= fresh_until:
+                    result.update(state='unknown', active=False, reason='stale_bulletin', alerts=[])
+                elif result.get('reason') == 'not_started' and starts is not None and now >= starts:
+                    result.update(state='unknown', active=False, reason='validity_boundary_crossed', alerts=[])
             previous = (self._snapshot or {}).get("checked", {})
             # A failed PDF has no per-island checks. Preserve its prior source
             # identities as unknown so bounded retention still applies.

@@ -44,7 +44,7 @@ class MarineCheckTests(unittest.TestCase):
             def now(tz): return now
         self.namespace = {'re': re, 'datetime': Clock, 'ANTIGUA_TIME': timezone.utc,
             'normalize_text': lambda text: ' '.join(text.split()),
-            'fetch': lambda url: self.text, 'pdf_to_text': lambda text: text,
+            'fetch': lambda url, **kwargs: self.text, 'pdf_to_text': lambda text: text,
             'parse_issue_datetime': lambda text: (now - timedelta(hours=1), SimpleNamespace(end=lambda: 0)),
             'parse_marine_locations': parse_marine_locations,
             'parse_marine_cancellations': parse_marine_cancellations,
@@ -72,6 +72,21 @@ class MarineCheckTests(unittest.TestCase):
         _, result = self.check(('Small Craft Advisory', 'https://www.antiguamet.com/test.pdf'))
         self.assertFalse(result['active'])
         self.assertEqual(result['area_checks']['Antigua']['reason'], 'cancellation_status_unverified')
+
+
+
+
+class MarineListingTests(unittest.TestCase):
+    def test_commented_and_foreign_links_cannot_override_a_visible_official_bulletin(self):
+        import cloud_server
+        from unittest.mock import patch
+        body=b'''<a href="/Antigua_Met_files/current.pdf">Small Craft Advisory</a>
+        <!--<a href="/archived.pdf">Small Craft Advisory</a>-->
+        <a href="https://example.invalid/fake.pdf">Small Craft Advisory</a>'''
+        with patch.object(cloud_server,'fetch',return_value=body) as fetch:
+            links=cloud_server.get_current_marine_links()
+        self.assertEqual(links['Small Craft Advisory'],'https://www.antiguamet.com/Antigua_Met_files/current.pdf')
+        self.assertEqual(fetch.call_args.kwargs['timeout'],8)
 
 
 if __name__ == '__main__':

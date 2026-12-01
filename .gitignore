@@ -6,3 +6,5 @@ arome-cache/
 _site/
 .radar-cache/
 .tide-cache/
+
+.demo-validation/

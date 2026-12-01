@@ -18,6 +18,7 @@ from pypdf import PdfReader
 from forecast_runtime import ForecastRuntime
 from marine_routing.runtime import RoutingRuntime
 from official_alerts import OfficialAlertService, parse_marine_locations, parse_marine_cancellations
+from official_weather import OfficialWeatherService
 from basemap_service import basemap_document
 from tide_service import TideService, TideUnavailable
 
@@ -105,12 +106,13 @@ def pdf_to_text(data):
 def get_current_marine_links():
     try:
         page = fetch(
-            MARINE_STATUS
+            MARINE_STATUS, timeout=8
         ).decode(
             "utf-8",
             errors="ignore",
         )
 
+        page = re.sub(r"<!--.*?-->", "", page, flags=re.DOTALL)
         anchors = re.findall(
             r'<a[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
             page,
@@ -132,10 +134,10 @@ def get_current_marine_links():
 
             for name in MARINE_BULLETINS:
                 if name.lower() in label.lower():
-                    found[name] = urljoin(
-                        MARINE_STATUS,
-                        href,
-                    )
+                    candidate = urljoin(MARINE_STATUS, href)
+                    parsed = urlparse(candidate)
+                    if parsed.hostname in {'www.antiguamet.com', 'antiguamet.com'} and parsed.scheme in {'https', 'http'}:
+                        found[name] = parsed._replace(scheme='https').geturl()
 
         return found or dict(
             MARINE_BULLETINS
@@ -517,7 +519,7 @@ def get_timing_window(
 def check_alert(item):
     name, url = item
     try:
-        text = normalize_text(pdf_to_text(fetch(url)))
+        text = normalize_text(pdf_to_text(fetch(url, timeout=8)))
         issued, issue_match = parse_issue_datetime(text)
         if issued is None or issue_match is None:
             return name, {"active": False, "reason": "issue_date_unreadable", "url": url}
@@ -1289,6 +1291,7 @@ def load_official_marine_alerts():
 
 
 OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts)
+OFFICIAL_WEATHER = OfficialWeatherService()
 
 
 class Handler(
@@ -1540,6 +1543,12 @@ class Handler(
 
             return
 
+        if path == '/official-weather':
+            data = OFFICIAL_WEATHER.snapshot()
+            self.send_json(data, 200 if data['is_current'] else
+                           202 if data['status'] == 'loading' else 503)
+            return
+
         if path == "/alerts":
             try:
                 data = OFFICIAL_ALERTS.snapshot()
@@ -1704,25 +1713,12 @@ class Handler(
             return
 
         if path == "/bulletin":
-            try:
-                content = fetch(
-                    SOURCE
-                )
-
-                self.send_content(
-                    content,
-                    "text/html; charset=utf-8",
-                )
-
-            except Exception as error:
-                self.send_json(
-                    {
-                        "error":
-                            str(error),
-                    },
-                    502,
-                )
-
+            content, report = OFFICIAL_WEATHER.bulletin()
+            if content is None:
+                self.send_json({'error': 'Official forecast temporarily unavailable',
+                                'status': report['status']}, 503)
+            else:
+                self.send_content(content, "text/html; charset=utf-8")
             return
 
         self.send_error(
