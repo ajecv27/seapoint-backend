@@ -1291,8 +1291,9 @@ def load_official_marine_alerts():
     return results
 
 
-OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts, cap_loader=load_cap_alerts)
 OFFICIAL_WEATHER = OfficialWeatherService()
+OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts, cap_loader=load_cap_alerts,
+    national_loader=lambda: OFFICIAL_WEATHER.bulletin(wait_for_refresh=True)[1])
 
 
 class Handler(

@@ -83,6 +83,19 @@ and `verification_url` record the corroboration. Current active HTML/PDF warning
 are preserved. Recent stale, failed or unreadable statement checks remain unknown.
 Marine cautions in the daily synopsis remain separate from formal alerts.
 
+The current national bulletin is also checked independently for explicit marine
+declarations such as “a small craft advisory remains in effect.” This can be
+newer than a separately published PDF or the CAP feed. Such declarations appear
+as named alerts linked to the current bulletin. “Small craft operators should
+exercise caution” alone does not establish a formal advisory. Matching current
+scoped products are not displayed twice.
+
+The shared weather cache finishes an in-flight revalidation before the national
+alert check uses it. A saved declaration keeps its original clocks and is marked
+as saved; an unreadable or expired national marine section keeps verification
+incomplete. The bulletin validity bounds the evidence and is not advertised as
+the advisory's expiry time.
+
 The server correction works with the installed dashboard. The small
 `android-client/official-alerts-update.ps1` client update also allows future alert
 links to open the official CAP detail pages and labels their source in the

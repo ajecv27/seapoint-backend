@@ -235,6 +235,55 @@ def _check(state, reason, url, **values):
     return {"state": state, "active": state == "active", "reason": reason, "url": url, "alerts": [], **values}
 
 
+def parse_national_marine(report, now):
+    """Corroborate marine alerts against the current national bulletin too.
+
+    A current national declaration can be newer than the separate PDF. Its
+    forecast validity bounds the evidence, not the advisory's own expiry.
+    Plain advice to exercise caution is never promoted to a formal advisory.
+    """
+    url = 'https://www.antiguamet.com/Daily_FCast.html'
+    if not isinstance(report, dict) or report.get('source_url') not in {
+            url, 'https://antiguamet.com/Daily_FCast.html'}:
+        return _check('unknown', 'national_bulletin_unavailable', url)
+    forecast = report.get('forecast')
+    if not isinstance(forecast, dict):
+        return _check('unknown', 'national_bulletin_unavailable', url)
+    issued, limit = _from_iso(forecast.get('issued_at')), _from_iso(forecast.get('valid_until'))
+    if issued is None or limit is None or not issued <= now < limit or not timedelta(0) < limit-issued <= timedelta(hours=48):
+        return _check('unknown', 'national_bulletin_outside_validity', url)
+    seas = forecast.get('seas')
+    if not isinstance(seas, str) or not seas.strip():
+        return _check('unknown', 'national_marine_section_unreadable', url)
+    active, unclear = set(), False
+    for clause in re.split(r'[.;!?]', re.sub(r'\s+', ' ', seas)):
+        for product in MARINE_PRODUCTS:
+            name = r'\b' + r'\s+'.join(product.split()) + r'\b'
+            match = re.search(name, clause, re.I)
+            if not match:
+                continue
+            # Conditional instructions/definitions are not current declarations.
+            if re.search(r'\b(?:IF|WHEN|UNLESS|EXAMPLE|MEANS)\b', clause, re.I):
+                unclear = True
+                continue
+            declaration = re.search(name + r'\s+(?:(?:IS|REMAINS?|CONTINUES?)\s+(?:NOW\s+)?IN\s+EFFECT|HAS\s+BEEN\s+ISSUED)\b', clause, re.I)
+            negated = re.search(r'\bNO\s+(?:CURRENT\s+)?' + name, clause, re.I) or re.search(name + r'\s+(?:IS\s+(?:NOT|NO\s+LONGER)\s+IN\s+EFFECT|HAS\s+BEEN\s+(?:CANCELLED|CANCELED|DISCONTINUED|LIFTED))\b', clause, re.I)
+            if declaration and not negated:
+                active.add(product)
+            elif not negated:
+                unclear = True
+    saved = report.get('stale') is True
+    state = 'unknown' if unclear or saved and not active else 'active' if active else 'inactive'
+    reason = 'national_marine_declaration' if active and not unclear else 'national_marine_notice_unverified' if state == 'unknown' else 'no_formal_marine_notice'
+    result = _check(state, reason, url, issued=_iso(issued),
+                    bulletin_valid_until=_iso(limit), fresh_until=_iso(limit),
+                    basis='current_official_national_bulletin')
+    result['alerts'] = sorted(active)
+    if saved and active:
+        result.update(cached=True, checked_at=report.get('checked_at') or _iso(issued))
+    return result
+
+
 def _operative_matches(text):
     for match in _OPERATIVE.finditer(text):
         prefix = re.split(r"[.;]", text[max(0, match.start() - 110):match.start()])[-1]
@@ -354,12 +403,13 @@ def _fetch(url):
 
 class OfficialAlertService:
     """Five-minute, singleflight aggregation over the supported official sources."""
-    def __init__(self, marine_loader, fetcher=None, clock=None, cache_ttl=300, cap_loader=None):
+    def __init__(self, marine_loader, fetcher=None, clock=None, cache_ttl=300, cap_loader=None, national_loader=None):
         self.marine_loader = marine_loader
         self.fetcher = fetcher or _fetch
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.cache_ttl = cache_ttl
         self.cap_loader = cap_loader
+        self.national_loader = national_loader
         self._lock = threading.Lock()
         self._snapshot = None
         self._cached_at = None
@@ -415,6 +465,13 @@ class OfficialAlertService:
                 checks[source_key] = result
         return checks
 
+    def _national(self):
+        try:
+            return parse_national_marine(self.national_loader(), _aware(self.clock()))
+        except Exception:
+            return _check('unknown', 'national_bulletin_unavailable',
+                          'https://www.antiguamet.com/Daily_FCast.html')
+
     def snapshot(self):
         # Holding this lock during the bounded parallel refresh makes concurrent
         # dashboard requests share one refresh instead of refetching each PDF.
@@ -430,9 +487,10 @@ class OfficialAlertService:
                               for value in self._snapshot['checked'].values())
                 if not crossed and all(bound is None or now < bound for bound in bounds):
                     return deepcopy(self._snapshot)
-            with ThreadPoolExecutor(max_workers=8) as executor:
+            with ThreadPoolExecutor(max_workers=9) as executor:
                 marine = executor.submit(self._marine, now)
                 cap = executor.submit(self.cap_loader, now=now) if self.cap_loader else None
+                national = executor.submit(self._national) if self.national_loader else None
                 futures = {key: executor.submit(self._statement, url, now) for key, url in SOURCES.items()}
                 checked = marine.result()
                 checked.update({key: future.result() for key, future in futures.items()})
@@ -442,6 +500,8 @@ class OfficialAlertService:
                     except Exception:
                         checked['cap:feed'] = _check('unknown', 'cap_feed_unavailable',
                             'https://atg-primary.capews.com/capews/public/atom?type=cap')
+                if national is not None:
+                    checked['bulletin:marine'] = national.result()
             # A source can cross an alert start/expiry while its HTTP request
             # is in flight. Classify at response time, not request-start time.
             now = _aware(self.clock())
@@ -486,7 +546,8 @@ class OfficialAlertService:
                 if checked.get(base, {}).get("state") == "unknown":
                     checked[key] = _check("unknown", checked[base]["reason"], old["url"])
             for result in checked.values():
-                result["checked_at"] = _iso(now)
+                if not result.get('cached') or _from_iso(result.get('checked_at')) is None:
+                    result["checked_at"] = _iso(now)
             for key, result in checked.items():
                 old = previous.get(key, {})
                 if result["state"] != "unknown" or not old.get("alerts"):
@@ -506,6 +567,16 @@ class OfficialAlertService:
             # Resolve each island independently so a newer Antigua cancellation
             # can remove Antigua without removing a still-current Barbuda alert.
             winners = {}
+            national = checked.get('bulletin:marine')
+            if national and national.get('alerts'):
+                # Prefer a matching current product with explicit island scope;
+                # the national statement still corroborates it without adding
+                # a second duplicate warning card label.
+                specific = {name.partition(' — ')[0] for key, result in checked.items()
+                            if key != 'bulletin:marine' for name in result.get('alerts', [])}
+                national['alerts'] = [name for name in national['alerts'] if name not in specific]
+                if national['state'] == 'active' and not national['alerts']:
+                    national.update(state='inactive', active=False, reason='corroborates_current_product')
             for key, result in sorted(checked.items(), key=lambda item: item[1].get("issued", "")):
                 for part in _alert_parts(result.get("alerts", [])):
                     if self._cancellations.get(part, "") >= result.get("issued", "") and part in self._cancellations:
