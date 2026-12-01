@@ -205,9 +205,9 @@ class OfficialWeatherService:
                     'source_age_seconds': max(0, int((now-datetime.fromisoformat(forecast['issued_at'])).total_seconds())) if forecast else None,
                     'retry_after_s': 2 if self._updating else self.retry_seconds if self._error else 0}
 
-    def bulletin(self, wait_seconds=9):
+    def bulletin(self, wait_seconds=9, wait_for_refresh=False):
         report = self.snapshot()
-        if report['status'] == 'loading':
+        if report['status'] == 'loading' or wait_for_refresh and report['updating']:
             self._done.wait(wait_seconds)
             report = self.snapshot()
         with self._lock:
