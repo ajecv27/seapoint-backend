@@ -4,6 +4,8 @@ on:
     paths:
       - 'android-client/navigation-demo/**'
       - 'android-client/dashboard-style/**'
+      - 'android-client/dashboard-update/**'
+      - 'android-client/dashboard-demo-update.ps1'
       - 'android-client/navigation-guidance/*.dart'
       - '.github/workflows/check-navigation-demo.yml'
   push:
@@ -11,6 +13,8 @@ on:
     paths:
       - 'android-client/navigation-demo/**'
       - 'android-client/dashboard-style/**'
+      - 'android-client/dashboard-update/**'
+      - 'android-client/dashboard-demo-update.ps1'
       - 'android-client/navigation-guidance/*.dart'
       - '.github/workflows/check-navigation-demo.yml'
 permissions:

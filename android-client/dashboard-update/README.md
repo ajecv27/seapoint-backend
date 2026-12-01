@@ -1,0 +1,44 @@
+# SeaPoint dashboard and navigation demo update
+
+The dashboard now shows when weather and marine forecasts were updated, keeps
+those original times when restoring saved data, and labels failed or old updates.
+Its official weather card reads the shared Met Office feed, uses the bulletin's
+actual issue/expiry times, and keeps marine cautions and the synopsis together.
+Only complete live alert checks display “No alerts”; other status text is short,
+with the existing source diagnostics still available in the tooltip.
+
+The UV chip keeps its exact existing text, value and level label. Its background
+and readable foreground colors follow Low (green), Moderate (yellow), High
+(orange), Very high (red) and Extreme (purple). Missing UV stays neutral.
+
+Navigation has a **Try demo** button while no trip is running. The separate demo
+uses synthetic positions, supports skipped turns and a simulated GPS gap, and
+cannot write to the real trip journal. It requires no tides subscription.
+
+## Install
+
+Run `android-client/dashboard-demo-update.ps1` from the existing SeaPoint project
+folder using the supplied PowerShell command. It edits four specific Dart files
+and adds five helper/demo files. It includes only new code and original/result file checksums. It requires matching
+reviewed source hashes, checks
+every file before editing, saves verified originals under `.seapoint-backups`,
+preserves unrelated text/line endings, rolls back a failed write, and supports
+repeat installation. Unexpected local changes cause it to stop before edits.
+
+It does not replace the private app, change dependencies or signing settings,
+clear preferences, change tide caching, or modify recorded trip files. After
+installation run `flutter analyze`, stop the app, then run it from Android Studio.
+
+## Validation
+
+The complete uploaded Flutter project passed analysis and 20 tests covering the
+actual dashboard, UV label/color, parallel loading, offline cache timestamps,
+expired official bulletin fallback and simulation behavior. PowerShell 7.5 also
+installed the patch against that complete source and reproduced the tested files.
+
+CI runs the public helper/demo tests through
+`android-client/navigation-demo/prepare_validation.py` and exercises installation,
+backups and repeat installation with synthetic source fixtures on Windows
+PowerShell 5.1 and PowerShell 7. Private app source and recorded trips are not
+included in these fixtures or the installer. Device GPS, native map gestures and boat navigation
+still need the later phone/vessel check.
