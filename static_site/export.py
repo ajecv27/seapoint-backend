@@ -36,7 +36,8 @@ const config={lat:coordinate('lat',17.12,85),lon:coordinate('lon',-61.8,180),nam
         if entry['url'] in html:
             html = html.replace(entry['url'], 'vendor/'+name)
     html = replace_once(html, "style:'/basemap-style'", "style:'basemap-style.json'")
-    html, count = re.subn(r'/rain-motion\.js\?v=\d+', 'rain-motion.js', html)
+    # Keep the version so existing phones do not reuse an older motion script.
+    html, count = re.subn(r'/rain-motion(\.js\?v=\d+)', r'rain-motion\1', html)
     if count != 1:
         raise ValueError('Expected one optional motion script')
     html = replace_once(html, "'/global-rain.js?v=2'", "'global-rain.js?v=2'")
