@@ -1,22 +1,11 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {evaluatePublication, trustedEvent, run} = require('../.github/scripts/radar-watchdog.cjs');
-const NOW = 1796172000;
-const HOUR = 3600;
-
-function publication() {
-  const manifest = {status: 'ready', static_manifest_version: 1,
-    published_at: NOW - HOUR, available_until: NOW + 72 * HOUR,
-    global_coverage: true, rolling_horizon_hours: 48,
-    frames: Array.from({length: 74}, (_, i) => ({time: NOW - HOUR + i * HOUR,
-      model_run: NOW - 6 * HOUR, global_tiles: {model_run: NOW - 6 * HOUR}}))};
-  return [{status: 'ready', static_manifest_version: 1,
-    published_at: manifest.published_at, available_until: manifest.available_until}, manifest];
-}
+const {evaluatePublication, trustedEvent, recoveryBudget, run} = require('../.github/scripts/radar-watchdog.cjs');
+const {NOW, HOUR, publication, fetchPublication} = require('./fixtures/public-radar.cjs');
 function context(eventName = 'schedule', overrides = {}) {
   return {eventName, repo: {owner: 'ajecv27', repo: 'seapoint-backend'},
-    payload: {workflow_run: {conclusion: 'success', event: 'push', head_branch: 'main',
+    payload: {workflow_run: {name: 'Check hosted routing', conclusion: 'success', event: 'push', head_branch: 'main',
       head_repository: {full_name: 'ajecv27/seapoint-backend'}, ...overrides}}};
 }
 function fixture({stale = true, jobs = [], unavailable = false} = {}) {
@@ -27,9 +16,10 @@ function fixture({stale = true, jobs = [], unavailable = false} = {}) {
     listWorkflowRuns: async args => {lists.push(args); return {data: {workflow_runs: jobs}};},
     createWorkflowDispatch: async args => {dispatches.push(args);},
   }}};
+  const {fetcher: publicFetch} = fetchPublication(health, manifest);
   const fetcher = async url => {
     if (unavailable) throw new Error('network failure');
-    return {ok: true, text: async () => JSON.stringify(url.includes('health.json') ? health : manifest)};
+    return publicFetch(url);
   };
   return {github, fetcher, now: NOW, context: context(), log: () => {}, dispatches, lists};
 }
@@ -102,7 +92,7 @@ test('only successful main-repository pushes can invoke the privileged CI trigge
     {head_branch: 'feature'}, {head_repository: {full_name: 'fork/seapoint-backend'}}]) {
     const f = fixture(); f.context = context('workflow_run', overrides);
     assert.equal(trustedEvent(f.context), false);
-    assert.equal((await run(f)).reason, 'not_a_successful_main_push');
+    assert.equal((await run(f)).reason, 'untrusted_workflow_event');
     assert.equal(f.lists.length, 0); assert.equal(f.dispatches.length, 0);
   }
   assert.equal(trustedEvent(context('workflow_run')), true);
@@ -110,4 +100,40 @@ test('only successful main-repository pushes can invoke the privileged CI trigge
 test('manual and scheduled checks use the same recovery logic', () => {
   assert.equal(trustedEvent(context('schedule')), true);
   assert.equal(trustedEvent(context('workflow_dispatch')), true);
+});
+test('trusted main-branch publisher outcomes trigger a recovery check', () => {
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+    for (const conclusion of ['success', 'failure', 'cancelled', 'timed_out']) {
+      assert.equal(trustedEvent(context('workflow_run', {name: 'Publish radar', event, conclusion})), true);
+    }
+  }
+  for (const overrides of [{event: 'pull_request'}, {head_branch: 'untrusted'},
+    {head_repository: {full_name: 'fork/seapoint-backend'}}, {name: 'Unrelated workflow'}]) {
+    assert.equal(trustedEvent(context('workflow_run', {name: 'Publish radar', ...overrides})), false);
+  }
+});
+test('bounded recovery allows a first retry, applies cooldown and stops repeated failures', async () => {
+  const dispatch = seconds => ({event: 'workflow_dispatch', run_attempt: 1,
+    created_at: new Date((NOW - seconds) * 1000).toISOString(), status: 'completed', conclusion: 'failure'});
+  assert.equal(recoveryBudget([], NOW), null);
+  assert.equal(recoveryBudget([dispatch(1800)], NOW), null);
+  const cooling = fixture({jobs: [dispatch(60)]});
+  assert.equal((await run(cooling)).reason, 'recovery_cooldown');
+  assert.equal(cooling.dispatches.length, 0);
+  const exhausted = fixture({jobs: [dispatch(1800), dispatch(3600), dispatch(5400)]});
+  await assert.rejects(run(exhausted), /three attempts/);
+  assert.equal(exhausted.dispatches.length, 0);
+  assert.equal(recoveryBudget([dispatch(4 * HOUR)], NOW), null);
+});
+test('manual reruns consume the same recovery budget and a stuck publisher is reported', async () => {
+  assert.equal(recoveryBudget([{event: 'push', run_attempt: 4,
+    run_started_at: new Date((NOW - 1800) * 1000).toISOString()}], NOW), 'recovery_attempt_limit');
+  const f = fixture({jobs: [{status: 'queued', created_at: new Date((NOW - HOUR) * 1000).toISOString()}]});
+  await assert.rejects(run(f), /45 minutes/); assert.equal(f.dispatches.length, 0);
+});
+test('missing public images trigger recovery even when metadata looks healthy', async () => {
+  const f = fixture({stale: false}), realFetch = f.fetcher;
+  f.fetcher = async url => url.includes('.png') ? new Response('', {status: 503}) : realFetch(url);
+  assert.equal((await run(f)).reason, 'public_forecast_images_unavailable');
+  assert.equal(f.dispatches.length, 1);
 });

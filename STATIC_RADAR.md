@@ -48,10 +48,34 @@ or running. Healthy publications do not trigger redundant builds.
 
 The recovery job uses the repository's built-in Actions token to dispatch the
 existing main-branch publisher; it needs no additional account or secret. Its
-privileged workflow-run trigger accepts only successful pushes from this same
-repository's main branch. Both schedules still depend on GitHub availability.
+privileged workflow-run trigger accepts only the known publication/CI workflows
+and their allowed events from this repository's main branch. Both schedules
+still depend on GitHub availability.
 The recovery check does not extend source freshness limits or rewrite original
 model times. A delayed update cannot turn expired forecast data into fresh data.
+
+The checker also runs after main-branch radar publications succeed, fail, time
+out or are cancelled. A failed publication with an unhealthy public forecast
+can therefore request recovery without waiting for the next scheduled check.
+Recovery allows at most three extra attempts within three hours, with fifteen
+minutes between requests, and does not duplicate an active publisher. A
+publisher that remains active beyond forty-five minutes or exhausted recovery
+attempts makes the check fail visibly in Actions. The primary hourly schedule
+continues independently of this extra-attempt budget.
+
+Both the freshness checker and every completed deployment verify public image
+bytes at the current hour, middle of the forecast and 48-hour endpoint. Regional
+PNGs must match manifest checksums; world PNGs must match their frame's published
+completion record and tile dimensions. A successful artifact upload alone
+cannot pass this check. The deployment waits up to two minutes for the newly
+published generation to reach the public site; an older generation cannot pass.
+Checks use only same-site paths, bounded requests and the existing timestamps.
+
+The automated checks run without any phone or development laptop connected.
+An independent hourly SeaPoint check can inspect the public verification logs
+and rerun the latest main-branch publisher if GitHub's own schedules are missed.
+Provider and hosting outages remain possible; recovery and external checks
+reduce manual oversight without changing the data's freshness requirements.
 
 Every PNG is decoded and checked before the manifest switches. A failed build
 does not deploy, so Pages retains the last successful artifact.

@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/publish-radar.yml'
       - '.github/actions/wait-pages-artifact/**'
+      - '.github/scripts/public-radar-check.cjs'
       - 'static_site/**'
       - 'radar_view.py'
       - 'rain_motion.js'
@@ -71,6 +72,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_global_forecast.py'
           node tests/global_rain_test.js
           node --test .github/actions/wait-pages-artifact/wait.test.cjs
+          node --test tests/radar_publication_test.cjs tests/radar_watchdog_test.cjs
       - name: Prepare a complete buffered forecast
         run: python static_site/export.py --output _site --cache .radar-cache --timeout 960
       - name: Retain verified downloads for the next build
@@ -99,3 +101,5 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ env.RADAR_ARTIFACT }}
+      - name: Verify the public 48-hour forecast and worldwide rain images
+        run: node .github/scripts/public-radar-check.cjs _site/health.json
