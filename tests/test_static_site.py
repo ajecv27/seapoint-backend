@@ -152,6 +152,15 @@ class StaticPublicationTests(unittest.TestCase):
         self.assertIn('vendor/leaflet.js',html)
         self.assertIn('available_until>=now+48*3600',html)
 
+    def test_static_page_keeps_the_animation_version_for_cached_phones(self):
+        from radar_view import radar_page
+        import re
+        template=radar_page(17.12,-61.8,'Antigua')
+        versioned=re.search(r"/rain-motion\.js\?v=\d+",template).group(0)
+        html=static_html()
+        self.assertIn("optionalResource('"+versioned[1:]+"')",html)
+        self.assertNotIn("optionalResource('rain-motion.js')",html)
+
     def test_scheduled_build_waits_for_regional_refresh_before_publishing(self):
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)
