@@ -63,6 +63,52 @@ test('an old public deployment cannot pass by exhausting the propagation wait', 
     clock: () => clock, pause: async ms => {clock += ms / 1000;}, timeoutSeconds: 20,
     log: () => {}}), /new_publication_not_visible/);
 });
+test('the default propagation window tolerates a ten-minute cached old deployment', async () => {
+  const [health, manifest] = publication(); let clock = NOW;
+  health.published_at = manifest.published_at = NOW - 4 * HOUR;
+  const originalRuns = manifest.frames.map(f => [f.model_run, f.global_tiles.model_run]);
+  const logs = [];
+  const result = await verifyPublished({expectedPublishedAt: NOW,
+    ...fetchPublication(health, manifest), clock: () => clock,
+    pause: async ms => {
+      clock += ms / 1000;
+      if (clock >= NOW + 610) health.published_at = manifest.published_at = NOW;
+    }, log: line => logs.push(JSON.parse(line))});
+  assert.equal(clock, NOW + 610);
+  assert.equal(result.status, 'verified');
+  assert.equal(result.regional_images, 3); assert.equal(result.world_images, 3);
+  assert.ok(logs.some(row => row.status === 'waiting_for_publication' &&
+    row.reason === 'publication_update_overdue' && row.elapsed_seconds >= 120));
+  assert.equal(logs.at(-1).status, 'verified');
+  assert.deepEqual(manifest.frames.map(f => [f.model_run, f.global_tiles.model_run]), originalRuns);
+});
+test('the full propagation window still fails when the new generation never appears', async () => {
+  const [health, manifest] = publication(); let clock = NOW;
+  await assert.rejects(verifyPublished({expectedPublishedAt: NOW,
+    ...fetchPublication(health, manifest), clock: () => clock,
+    pause: async ms => {clock += ms / 1000;}, log: () => {}}), /new_publication_not_visible/);
+  assert.equal(clock, NOW + 900);
+  assert.equal(manifest.published_at, NOW - HOUR);
+});
+test('the last deadline check can verify a publication that has just propagated', async () => {
+  const [health, manifest] = publication(); let clock = NOW;
+  const result = await verifyPublished({expectedPublishedAt: NOW,
+    ...fetchPublication(health, manifest), clock: () => clock, timeoutSeconds: 20,
+    pause: async ms => {
+      clock += ms / 1000;
+      if (clock === NOW + 20) health.published_at = manifest.published_at = NOW;
+    }, log: () => {}});
+  assert.equal(result.status, 'verified'); assert.equal(clock, NOW + 20);
+});
+test('propagated metadata with corrupt images cannot pass the longer default window', async () => {
+  const [health, manifest] = publication(); let clock = NOW;
+  const broken = new Map(manifest.frames.map(frame => [frame.url, Buffer.from('wrong PNG')]));
+  health.published_at = manifest.published_at = NOW;
+  await assert.rejects(verifyPublished({expectedPublishedAt: NOW,
+    ...fetchPublication(health, manifest, broken), clock: () => clock,
+    pause: async ms => {clock += ms / 1000;}, log: () => {}}), /public_data_or_images_unavailable/);
+  assert.equal(clock, NOW + 900);
+});
 test('post-deployment verification refuses expired sources even with a long stored buffer', async () => {
   const [health, manifest] = publication(); let clock = NOW;
   manifest.frames.forEach(f => f.global_tiles.model_run = NOW - 24 * HOUR);

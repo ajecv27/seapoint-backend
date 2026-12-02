@@ -67,8 +67,12 @@ Both the freshness checker and every completed deployment verify public image
 bytes at the current hour, middle of the forecast and 48-hour endpoint. Regional
 PNGs must match manifest checksums; world PNGs must match their frame's published
 completion record and tile dimensions. A successful artifact upload alone
-cannot pass this check. The deployment waits up to two minutes for the newly
-published generation to reach the public site; an older generation cannot pass.
+cannot pass this check. GitHub Pages serves JSON with a ten-minute cache lifetime,
+so deployment verification allows up to fifteen minutes for the newly published
+generation to reach the public site. It logs the expected and observed publication
+times while waiting. An older generation, stale model, incomplete 48-hour forecast
+or invalid image still cannot pass. The publishing job has a forty-minute limit,
+below the watchdog's forty-five-minute stuck-publisher threshold.
 Checks use only same-site paths, bounded requests and the existing timestamps.
 
 The automated checks run without any phone or development laptop connected.

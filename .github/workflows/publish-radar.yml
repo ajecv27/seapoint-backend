@@ -34,7 +34,9 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Includes the bounded wait for the public CDN to expose the new generation.
+    # Still below the watchdog's 45-minute stuck-publisher threshold.
+    timeout-minutes: 40
     env:
       # Run attempts share an artifact index. Give each retry its own exact
       # identity so an earlier attempt cannot block or replace this upload.

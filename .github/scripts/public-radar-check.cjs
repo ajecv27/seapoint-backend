@@ -3,6 +3,9 @@
 const {createHash} = require('node:crypto');
 const BASE = 'https://ajecv27.github.io/seapoint-backend/';
 const HOUR = 3600;
+// GitHub Pages responses can remain cached for ten minutes after deployment.
+// Allow one cache lifetime plus propagation time, without relaxing source checks.
+const PROPAGATION_SECONDS = 15 * 60;
 
 function evaluatePublication(health, manifest, now) {
   const needs = reason => ({refresh: true, reason});
@@ -107,15 +110,19 @@ async function verifyImages(manifest, {fetcher = fetch, now = Date.now() / 1000}
 }
 
 async function verifyPublished({expectedPublishedAt, fetcher = fetch, clock = () => Date.now() / 1000,
-  timeoutSeconds = 120, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), log = console.log}) {
+  timeoutSeconds = PROPAGATION_SECONDS,
+  pause = ms => new Promise(resolve => setTimeout(resolve, ms)), log = console.log}) {
   if (!Number.isFinite(expectedPublishedAt) || expectedPublishedAt <= 0 ||
-      timeoutSeconds < 1 || timeoutSeconds > 180) throw new Error('invalid_verification_inputs');
-  const deadline = clock() + timeoutSeconds;
-  let reason = 'publication_not_visible';
+      !Number.isFinite(timeoutSeconds) || timeoutSeconds < 1 ||
+      timeoutSeconds > PROPAGATION_SECONDS) throw new Error('invalid_verification_inputs');
+  const started = clock(), deadline = started + timeoutSeconds;
+  let reason = 'publication_not_visible', loggedReason = null, loggedAt = -Infinity;
   do {
     const now = clock();
+    let observedPublishedAt = null;
     try {
       const {health, manifest} = await readPublication({fetcher, now});
+      observedPublishedAt = manifest?.published_at ?? null;
       const decision = evaluatePublication(health, manifest, now);
       reason = decision.reason;
       if (!decision.refresh && manifest.published_at >= expectedPublishedAt) {
@@ -126,9 +133,15 @@ async function verifyPublished({expectedPublishedAt, fetcher = fetch, clock = ()
       }
       if (!decision.refresh) reason = 'new_publication_not_visible';
     } catch (_) { reason = 'public_data_or_images_unavailable'; }
+    if (reason !== loggedReason || clock() - loggedAt >= 60) {
+      log(JSON.stringify({status: 'waiting_for_publication', reason,
+        elapsed_seconds: Math.max(0, Math.floor(clock() - started)),
+        expected_published_at: expectedPublishedAt, observed_published_at: observedPublishedAt}));
+      loggedAt = clock(); loggedReason = reason;
+    }
     if (clock() >= deadline) break;
     await pause(Math.min(10000, (deadline - clock()) * 1000));
-  } while (clock() < deadline);
+  } while (true);
   throw new Error('Public radar verification did not complete: ' + reason);
 }
 
