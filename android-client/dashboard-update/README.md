@@ -1,5 +1,22 @@
 # SeaPoint dashboard and navigation demo update
 
+## Compact dashboard update
+
+After the base update below, run `android-client/dashboard-cleanup-update.ps1`
+from the SeaPoint project folder to remove the Weather/Marine update timestamp
+rows below the photo and the “Saved report” / “Includes saved alerts” suffixes
+beside known alert names. Original update times and cache/source status remain
+available in the existing source details. An unknown or unavailable alert check
+does not become “No alerts.” The bulletin's issue line stays in the card.
+
+This two-file patch accepts either reviewed version of the alert helper, with or
+without the optional Met Office CAP link update. It uses the same verified
+backups, rollback, source hashes and repeat-installation checks as the base
+installer, and preserves all other app files. Run `flutter analyze`, then stop
+and run the app again from Android Studio.
+
+## Base update
+
 The dashboard now shows when weather and marine forecasts were updated, keeps
 those original times when restoring saved data, and labels failed or old updates.
 Its official weather card reads the shared Met Office feed, uses the bulletin's
