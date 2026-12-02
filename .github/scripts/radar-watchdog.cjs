@@ -1,71 +1,49 @@
 'use strict';
 
-const BASE = 'https://ajecv27.github.io/seapoint-backend/';
+const {evaluatePublication, readPublication, verifyImages} = require('./public-radar-check.cjs');
 const HOUR = 3600;
 const WORKFLOW = 'publish-radar.yml';
-
-function evaluatePublication(health, manifest, now) {
-  const needs = reason => ({refresh: true, reason});
-  if (!health || !manifest || health.status !== 'ready' || manifest.status !== 'ready' ||
-      health.static_manifest_version !== 1 || manifest.static_manifest_version !== 1 ||
-      health.published_at !== manifest.published_at || health.available_until !== manifest.available_until) {
-    return needs('publication_missing_or_inconsistent');
-  }
-  if (!Number.isFinite(manifest.published_at) || manifest.published_at > now + 60 ||
-      now - manifest.published_at >= 3 * HOUR) return needs('publication_update_overdue');
-  if (manifest.global_coverage !== true || manifest.rolling_horizon_hours !== 48 ||
-      !Number.isFinite(manifest.available_until) || manifest.available_until < now + 48 * HOUR) {
-    return needs('rolling_48_hour_coverage_missing');
-  }
-  const frames = manifest.frames;
-  if (!Array.isArray(frames) || frames.length < 49 ||
-      frames[0].time > now + 60 || frames.at(-1).time !== manifest.available_until ||
-      frames.some((frame, i) => !Number.isFinite(frame.time) ||
-        (i && frame.time - frames[i - 1].time !== HOUR))) {
-    return needs('forecast_timeline_incomplete');
-  }
-  for (const frame of frames) {
-    for (const run of [frame.model_run, frame.global_tiles?.model_run]) {
-      if (!Number.isFinite(run) || run > now + 60 || now - run >= 18 * HOUR) {
-        return needs('model_nearing_freshness_limit');
-      }
-    }
-  }
-  return {refresh: false, reason: 'current_complete_forecast'};
-}
 
 function trustedEvent(context) {
   if (context.eventName !== 'workflow_run') return true;
   const run = context.payload?.workflow_run;
-  return run?.conclusion === 'success' && run.event === 'push' &&
-    run.head_branch === 'main' &&
-    run.head_repository?.full_name === `${context.repo.owner}/${context.repo.repo}`;
+  if (run?.head_branch !== 'main' ||
+      run.head_repository?.full_name !== `${context.repo.owner}/${context.repo.repo}`) return false;
+  if (run.name === 'Check hosted routing') return run.conclusion === 'success' && run.event === 'push';
+  return run.name === 'Publish radar' && ['push', 'schedule', 'workflow_dispatch'].includes(run.event) &&
+    ['success', 'failure', 'cancelled', 'timed_out'].includes(run.conclusion);
 }
 
-async function readJson(path, fetcher, now) {
-  const response = await fetcher(`${BASE}${path}?refresh-check=${Math.floor(now / 300)}`, {
-    cache: 'no-store', signal: AbortSignal.timeout(15000),
-    headers: {'Cache-Control': 'no-cache'},
-  });
-  if (!response.ok) throw new Error(`Public forecast HTTP ${response.status}`);
-  const body = await response.text();
-  if (body.length > 1024 * 1024) throw new Error('Public forecast is unexpectedly large');
-  return JSON.parse(body);
+function recoveryBudget(runs, now) {
+  let attempts = 0, latest = 0;
+  for (const run of runs) {
+    const reruns = Math.max(0, (run.run_attempt || 1) - 1);
+    if (run.event !== 'workflow_dispatch' && !reruns) continue;
+    const stamp = Date.parse(reruns ? run.run_started_at : run.created_at) / 1000;
+    if (!Number.isFinite(stamp) || now - stamp >= 3 * HOUR) continue;
+    attempts += (run.event === 'workflow_dispatch' ? 1 : 0) + reruns;
+    latest = Math.max(latest, stamp);
+  }
+  if (attempts >= 3) return 'recovery_attempt_limit';
+  if (latest && now - latest < 15 * 60) return 'recovery_cooldown';
+  return null;
 }
 
 async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
                     log = console.log}) {
   if (!trustedEvent(context)) {
-    const result = {action: 'skip', reason: 'not_a_successful_main_push'};
+    const result = {action: 'skip', reason: 'untrusted_workflow_event'};
     log(JSON.stringify(result));
     return result;
   }
   let decision;
   try {
-    const [health, manifest] = await Promise.all([
-      readJson('health.json', fetcher, now), readJson('data/latest.json', fetcher, now),
-    ]);
+    const {health, manifest} = await readPublication({fetcher, now});
     decision = evaluatePublication(health, manifest, now);
+    if (!decision.refresh) {
+      try { await verifyImages(manifest, {fetcher, now}); }
+      catch (_) { decision = {refresh: true, reason: 'public_forecast_images_unavailable'}; }
+    }
   } catch (_) {
     decision = {refresh: true, reason: 'public_forecast_unavailable'};
   }
@@ -76,12 +54,24 @@ async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
   }
   const {owner, repo} = context.repo;
   const response = await github.rest.actions.listWorkflowRuns({owner, repo,
-    workflow_id: WORKFLOW, per_page: 20});
+    workflow_id: WORKFLOW, per_page: 50});
   const active = response.data.workflow_runs.find(workflow => workflow.status !== 'completed');
   if (active) {
+    const started = Date.parse(active.run_started_at || active.created_at) / 1000;
+    if (Number.isFinite(started) && now - started > 45 * 60) {
+      throw new Error('Radar publisher has not finished within 45 minutes. Check GitHub Actions availability.');
+    }
     const result = {action: 'skip', reason: 'publisher_already_active', run_id: active.id};
     log(JSON.stringify(result));
     return result;
+  }
+  const budget = recoveryBudget(response.data.workflow_runs, now);
+  if (budget === 'recovery_attempt_limit') {
+    throw new Error('Radar recovery has exhausted three attempts in three hours. Previous publication retained.');
+  }
+  if (budget) {
+    const result = {action: 'skip', reason: budget};
+    log(JSON.stringify(result)); return result;
   }
   await github.rest.actions.createWorkflowDispatch({owner, repo,
     workflow_id: WORKFLOW, ref: 'main'});
@@ -90,4 +80,4 @@ async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
   return result;
 }
 
-module.exports = {evaluatePublication, trustedEvent, run};
+module.exports = {evaluatePublication, trustedEvent, recoveryBudget, run};
