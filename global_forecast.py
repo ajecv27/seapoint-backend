@@ -19,7 +19,7 @@ from forecast_maps import HOST, decode_gfs, precipitation_range, read_url, rgba,
 BOUNDS = [[-85.0511287798066, -180.0], [85.0511287798066, 180.0]]
 TILE_SIZE = 256
 MAX_ZOOM = 4
-STYLE = 'g1'
+STYLE = 'g2'
 
 
 class CachedGFSReader:

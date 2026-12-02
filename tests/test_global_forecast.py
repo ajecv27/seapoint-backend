@@ -92,7 +92,8 @@ class GlobalForecastTests(unittest.TestCase):
 
     def descriptor(self,run,stamp):
         cycle=datetime.fromtimestamp(run,timezone.utc).strftime('%Y%m%d%H');hour=(stamp-run)//3600
-        return dict(time=stamp,model_run=run,fetched_at=NOW,source='NOAA GFS',units='mm/h',resolution_km=28,bounds=BOUNDS,max_zoom=4,tile_size=256,url_template=f'data/world/{cycle}-{hour:03d}-g1/{{z}}/{{x}}/{{y}}.png')
+        from global_forecast import STYLE
+        return dict(time=stamp,model_run=run,fetched_at=NOW,source='NOAA GFS',units='mm/h',resolution_km=28,bounds=BOUNDS,max_zoom=4,tile_size=256,url_template=f'data/world/{cycle}-{hour:03d}-{STYLE}/{{z}}/{{x}}/{{y}}.png')
 
     def test_prepare_validates_complete_real_source_times_before_any_tile_build(self):
         with tempfile.TemporaryDirectory()as directory:

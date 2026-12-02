@@ -165,7 +165,9 @@
       for (let c = 0; c < 3; c++) difference += Math.abs(a.data[i + c] * aa - b.data[i + c] * ba) / 255;
     }
     const result = {forward, backward, common:new Float32Array(count * 3), gridWidth, gridHeight, width, height,
-      maxDisplacement: limit, matchedFraction: 0, mode: 'blend', preparationMs: 0};
+      maxDisplacement: limit, matchedFraction: 0, mode: 'blend', preparationMs: 0, rejectedAmbiguous:0,
+      fromId:opts.fromId,toId:opts.toId,contextId:opts.contextId,
+      temporalGuidance:!!(opts.forecast&&opts.previous&&opts.previous.width===width&&opts.previous.height===height)};
     if (difference / (fullWidth * fullHeight) < 0.000001) {
       result.mode = 'stationary'; result.matchedFraction = 1;
       result.preparationMs = Date.now() - started; return result;
@@ -214,15 +216,39 @@
       }
       const va = saa - sa * sa / n, vb = sbb - sb * sb / n;
       if (sa < .08 || sb < .08 || va < .001 || vb < .001) return null;
+      // Hourly model patches can appear or disappear between outputs. A tiny
+      // patch becoming much stronger is not evidence that it travelled to a
+      // different, similarly shaped cell elsewhere in the image.
+      if(opts.forecast&&Math.min(sa,sb)/Math.max(sa,sb)<.25)return null;
       const correlation = Math.max(-1, Math.min(1, (sab - sa * sb / n) / Math.sqrt(va * vb)));
       // Normalized correlation tolerates genuine intensity growth, while a tiny
       // zero-displacement preference resolves ambiguous flat/straight edges.
       return {correlation, value: correlation - (dx * dx + dy * dy) * .000001};
     }
-    function estimate(source, target) {
+    function previousAt(x,y,sign){
+      const prior=opts.forecast&&opts.previous;
+      if(!prior||prior.width!==width||prior.height!==height||!prior.common)return null;
+      // Sample the preceding path at its end, rather than at its midpoint.
+      let px=x,py=y,dx=0,dy=0,confidence=0;
+      for(let step=0;step<3;step++){
+        const gx=px*prior.gridWidth/width-.5,gy=py*prior.gridHeight/height-.5;
+        const bx=Math.floor(gx),by=Math.floor(gy),fx=gx-bx,fy=gy-by;
+        dx=0;dy=0;confidence=0;
+        for(let yy=0;yy<2;yy++)for(let xx=0;xx<2;xx++){
+          const cx=Math.max(0,Math.min(prior.gridWidth-1,bx+xx)),cy=Math.max(0,Math.min(prior.gridHeight-1,by+yy));
+          const i=(cy*prior.gridWidth+cx)*3,w=(xx?fx:1-fx)*(yy?fy:1-fy)*prior.common[i+2];
+          dx+=prior.common[i]*w;dy+=prior.common[i+1]*w;confidence+=w;
+        }
+        if(confidence<.5)return null;
+        dx/=confidence;dy/=confidence;px=x-.5*dx;py=y-.5*dy;
+      }
+      return {x:dx*sign,y:dy*sign};
+    }
+    function estimate(source, target, sign) {
       const field = new Float32Array(count * 3);
       for (let gy = 0; gy < gridHeight; gy++) for (let gx = 0; gx < gridWidth; gx++) {
         const cx = (gx + .5) * width / gridWidth, cy = (gy + .5) * height / gridHeight;
+        const previous=previousAt(cx,cy,sign);
         // Every candidate uses this same source patch. A dry/flat patch cannot
         // pass the final correlation check, so avoid searching it at all.
         const sx = Math.round(cx), sy = Math.round(cy), full = source[0];
@@ -241,15 +267,25 @@
           const centerX = level === 2 ? 0 : dx * 2, centerY = level === 2 ? 0 : dy * 2;
           const radius = level === 2 ? 3 : 5;
           let candidate = null, foundX = 0, foundY = 0;
+          const alternatives=opts.forecast&&level===2?[]:null;
           for (let yy = centerY - search; yy <= centerY + search; yy++) for (let xx = centerX - search; xx <= centerX + search; xx++) {
             if (Math.abs(xx * factor) > limit || Math.abs(yy * factor) > limit) continue;
             const scored = score(image, other, px, py, xx, yy, radius);
+            // History breaks close matching ties; it cannot outweigh a clear
+            // image match or provide motion where the new images have none.
+            if(scored&&previous)scored.value-=Math.min(.08,.0015*((xx*factor-previous.x)**2+(yy*factor-previous.y)**2));
+            if(scored&&alternatives)alternatives.push({x:xx,y:yy,value:scored.value});
             if (scored && (!candidate || scored.value > candidate.value)) {candidate = scored; foundX = xx; foundY = yy;}
+          }
+          if(candidate&&alternatives){
+            const competing=alternatives.filter(v=>Math.hypot(v.x-foundX,v.y-foundY)>=2);
+            const runner=competing.reduce((score,v)=>Math.max(score,v.value),-1);
+            if(candidate.value-runner<.025){result.rejectedAmbiguous++;best=null;break;}
           }
           if (candidate) {dx = foundX; dy = foundY; best = candidate;}
           else {dx = centerX; dy = centerY; best = null;}
         }
-        if (!best || best.correlation < .78) continue;
+        if (!best || best.correlation < (opts.forecast ? .86 : .78)) continue;
         const zero = score(source[0], target[0], cx, cy, 0, 0, 5);
         if (zero && zero.correlation > .99998 && best.correlation - zero.correlation < .00001) {dx = 0; dy = 0;}
         const i = (gy * gridWidth + gx) * 3;
@@ -257,7 +293,7 @@
       }
       return field;
     }
-    const rawForward = estimate(pa, pb), rawBackward = estimate(pb, pa);
+    const rawForward = estimate(pa, pb,1), rawBackward = estimate(pb, pa,-1);
     function nearest(field, x, y, cells) {
       const gx = x * gridWidth / width - .5, gy = y * gridHeight / height - .5;
       let chosen = -1, distance = Infinity;
@@ -471,6 +507,7 @@
       return Object.freeze({state:this._state,cacheSize:this._cache.size,pending:!!this._pendingPromise,
         matchedFraction:this._pair?this._pair.motion.matchedFraction:0,confidence:this._pair?this._pair.motion.matchedFraction:0,
         mode:this._pair?this._pair.motion.mode:'blend',motionCoverage:this._pair?this._pair.motion.motionCoverage||0:0,preparationMs:this._pair?this._pair.motion.preparationMs:0,
+        temporalGuidance:!!(this._pair&&this._pair.motion.temporalGuidance),rejectedAmbiguous:this._pair?this._pair.motion.rejectedAmbiguous||0:0,
         worker:!!this._worker,width:this.canvas.width,height:this.canvas.height,key:this._pair?this._pair.key:null,error:this._error||null});
     }
     _finishJob(message) {
@@ -480,18 +517,18 @@
     }
     _sendJob(job) {
       this._activeJob=job;
-      this._worker.postMessage({id:job.id,a:job.a,b:job.b,options:this.options},[job.a.data.buffer,job.b.data.buffer]);
+      this._worker.postMessage({id:job.id,a:job.a,b:job.b,options:job.options||this.options},[job.a.data.buffer,job.b.data.buffer]);
     }
     _workerFailure() {
       if(this._worker)this._worker.terminate();this._worker=null;this._error='Motion worker unavailable';
       if(this._activeJob){this._activeJob.reject(new Error(this._error));this._activeJob=null;}
       if(this._queuedJob){this._queuedJob.reject(new Error(this._error));this._queuedJob=null;}
     }
-    _compute(a,b,key,priority) {
+    _compute(a,b,key,priority,options) {
       if(!this._worker)return Promise.reject(new Error('Motion worker unavailable'));
       return new Promise((resolve,reject)=>{
         if(this._activeJob&&this._queuedJob&&this._queuedJob.priority&&!priority){reject(new Error('Motion pair superseded'));return;}
-        const job={id:++this._jobId,key,priority,a:{width:a.width,height:a.height,data:a.data.slice()},b:{width:b.width,height:b.height,data:b.data.slice()},resolve,reject};
+        const job={id:++this._jobId,key,priority,options:Object.assign({},this.options,options),a:{width:a.width,height:a.height,data:a.data.slice()},b:{width:b.width,height:b.height,data:b.data.slice()},resolve,reject};
         if(this._activeJob){
           if(this._queuedJob){this._inflight.delete(this._queuedJob.key);this._queuedJob.reject(new Error('Motion pair superseded'));}
           this._queuedJob=job;
@@ -502,7 +539,7 @@
     _validPair(a,b) {
       return !!(a&&b&&Number.isInteger(a.width)&&Number.isInteger(a.height)&&a.width>0&&a.height>0&&a.width===b.width&&a.height===b.height&&a.data&&b.data&&a.data.length===a.width*a.height*4&&b.data.length===b.width*b.height*4);
     }
-    _motionFor(a,b,key,priority) {
+    _motionFor(a,b,key,priority,options) {
       const cached=this._cache.get(key);
       if(cached){this._cache.delete(key);this._cache.set(key,cached);return Promise.resolve(cached);}
       if(this._inflight.has(key)){
@@ -510,7 +547,14 @@
         return this._inflight.get(key);
       }
       if(!priority&&this._activeJob&&this._queuedJob&&this._queuedJob.priority)return Promise.reject(new Error('Motion pair superseded'));
-      const promise=this._compute(a,b,key,priority).then(motion=>{
+      options=Object.assign({},options);
+      if(options.forecast&&options.fromId){
+        const previous=Array.from(this._cache.values()).reverse().find(motion=>
+          motion.toId===options.fromId&&motion.contextId===options.contextId);
+        if(previous)options.previous={common:previous.common,gridWidth:previous.gridWidth,
+          gridHeight:previous.gridHeight,width:previous.width,height:previous.height};
+      }
+      const promise=this._compute(a,b,key,priority,options).then(motion=>{
         if(this._disposed)throw new Error('Motion renderer disposed');
         this._cache.set(key,motion);
         const maximum=Math.max(1,Math.min(4,this.options.cacheSize||4));
@@ -519,12 +563,12 @@
       }).finally(()=>{if(this._inflight.get(key)===promise)this._inflight.delete(key);});
       this._inflight.set(key,promise);return promise;
     }
-    async prefetchPair(a,b,key) {
+    async prefetchPair(a,b,key,options) {
       if(!this.supported||this._disposed||!this._validPair(a,b))return false;
-      try{await this._motionFor(a,b,String(key),false);return this.supported&&!this._disposed;}
+      try{await this._motionFor(a,b,String(key),false,options);return this.supported&&!this._disposed;}
       catch(error){return false;}
     }
-    async preparePair(a,b,key) {
+    async preparePair(a,b,key,options) {
       if(!this.supported||this._disposed)return false;
       if(!this._validPair(a,b))return false;
       key=String(key);
@@ -533,7 +577,7 @@
       const generation=++this._generation;this._pendingKey=key;this._state='preparing';
       const promise=(async()=>{
         let motion;
-        try{motion=await this._motionFor(a,b,key,true);}catch(error){
+        try{motion=await this._motionFor(a,b,key,true,options);}catch(error){
           if(generation!==this._generation||this._disposed)return false;
           this._error=String(error);this._state='unavailable';return false;
         }

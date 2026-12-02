@@ -297,17 +297,32 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(result[0, 1, 3], 0)
         self.assertEqual(result[0, 2, 3], 0)
         self.assertEqual(result[0, 5, 3], 0)
-        self.assertEqual(result[0, 3, :3].tolist(), [106, 78, 211])
+        self.assertEqual(result[0, 3, :3].tolist(), [0, 89, 140])
 
     def test_light_rain_opacity_has_no_solid_threshold_outline(self):
         rates = np.array([[.099, .1, .15, .2, .3, .4, .5, .6, 2.5, 60, np.nan, np.inf]])
         alpha = rgba(rates)[0, :, 3]
         self.assertEqual(alpha[:2].tolist(), [0, 0])
-        self.assertTrue(np.all(np.diff(alpha[1:8].astype(int)) > 0))
-        self.assertEqual(alpha[7:10].tolist(), [200, 200, 200])
+        self.assertTrue(np.all(np.diff(alpha[1:5].astype(int)) > 0))
+        self.assertTrue(np.all(np.diff(alpha[1:8].astype(int)) >= 0))
+        self.assertEqual(alpha[7:10].tolist(), [255, 255, 255])
         self.assertEqual(alpha[-2:].tolist(), [0, 0])
-        # The intensity colour scale itself remains unchanged.
-        self.assertEqual(rgba(np.array([[2.5]]))[0, 0].tolist(), [106, 78, 211, 200])
+        self.assertEqual(rgba(np.array([[2.5]]))[0, 0].tolist(), [0, 89, 140, 255])
+
+    def test_forecast_uses_the_live_universal_blue_palette_at_reference_intensities(self):
+        # RainViewer's published rain-column reference colours. Convert mm/h
+        # only for display; no simulated reflectivity is exposed as real data.
+        dbz=np.array([20.,25.,30.,35.,40.,45.,50.,55.,60.,65.])
+        rates=(10**(dbz/10)/200)**(1/1.6)
+        expected=['00a3e0ff','0077aaff','005588ff','ffee00ff','ffaa00ff',
+                  'ff4400ff','c10000ff','ffaaffff','ff77ffff','ffffffff']
+        self.assertEqual([bytes(pixel).hex()for pixel in rgba(rates).tolist()],expected)
+        np.testing.assert_array_equal(rgba(np.array([0.,-.1,np.nan,np.inf])),np.zeros((4,4),dtype=np.uint8))
+
+    def test_live_and_forecast_keep_one_visual_legend(self):
+        html=radar_page(17.12,-61.8,'Antigua')
+        self.assertNotIn('#6a4ed3,#d7378f',html)
+        self.assertEqual(html.count('linear-gradient(90deg,#cec087,#00a3e0,#005588,#ffaa00,#c10000,#ff77ff)'),2)
 
     def test_display_sampling_preserves_model_points_and_linear_fields(self):
         values = np.arange(6)[:, None] * 10 + np.arange(7)[None, :]

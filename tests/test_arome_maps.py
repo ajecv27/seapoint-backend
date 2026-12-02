@@ -91,7 +91,7 @@ class AromeFieldTests(unittest.TestCase):
         image = Image.open(BytesIO(result)).convert('RGBA')
         self.assertEqual(image.size, (640, 640))
         # 1.5 mm in exactly one hour is 1.5 mm/h, midway between palette .5/2.5.
-        self.assertEqual(image.getpixel((320, 320)), (75, 109, 228, 200))
+        self.assertEqual(image.getpixel((320, 320)), (0, 113, 164, 255))
 
     def test_only_quantization_bounded_accumulation_decreases_are_clipped(self):
         previous = np.full((529, 945), .5)

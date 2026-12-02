@@ -89,7 +89,7 @@ async function verifyImages(manifest, {fetcher = fetch, now = Date.now() / 1000}
   const samples = [visible[0], visible[Math.floor(end / 2)], visible[end]];
   await Promise.all(samples.map(async frame => {
     const template = frame.global_tiles?.url_template;
-    if (!/^data\/world\/\d{10}-\d{3}-g1\/\{z\}\/\{x\}\/\{y\}\.png$/.test(template || '')) {
+    if (!/^data\/world\/\d{10}-\d{3}-g[12]\/\{z\}\/\{x\}\/\{y\}\.png$/.test(template || '')) {
       throw new Error('public_world_template_invalid');
     }
     const prefix = template.split('{z}')[0];

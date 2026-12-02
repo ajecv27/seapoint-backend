@@ -55,8 +55,10 @@ coverage can be incomplete. Missing images are never described as dry weather.
   detail. Smoothing does not increase forecast resolution.
 - The selected GRIB record is fetched using HTTP byte ranges, validated, cropped
   to the region, and projected to Web Mercator for alignment with the map.
-- Precipitation below 0.1 mm/hour is transparent. Higher intensities use the
-  labelled forecast scale. Provider observations retain RainViewer's colours.
+- Precipitation below 0.1 mm/hour is transparent. Forecasts use the same
+  RainViewer Universal Blue rain palette and legend as live observations.
+  The standard Z=200R^1.6 relation maps model rates to display colours; model
+  values remain mm/hour and are not presented as measured reflectivity.
 - Basemap/place labels: OpenFreeMap, OpenMapTiles, and OpenStreetMap. Terrain shading: Esri, USGS, NOAA. Existing basemap/provider terms and attribution
   requirements still apply; this is a development implementation, not a review
   of commercial data licensing.

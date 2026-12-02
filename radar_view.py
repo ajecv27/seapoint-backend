@@ -17,7 +17,7 @@ HTML = r'''<!doctype html>
 *{box-sizing:border-box}html,body{height:100%;width:100%;margin:0;overflow:hidden;font-family:Arial,Helvetica,sans-serif;background:#153856;color:#fff}
 button,input{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #8ad6ff;outline-offset:3px}button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}
 #map{position:absolute;inset:0;height:100%;width:100%;z-index:0;background:#163957}.leaflet-image-layer{image-rendering:auto}.rain-overlay{filter:blur(1.3px);image-rendering:auto}.leaflet-container{font-family:Arial,Helvetica,sans-serif}.leaflet-control-attribution{background:rgba(17,29,40,.78)!important;color:#dce6ed!important;font-size:9px!important;max-width:94vw;line-height:1.35!important;padding:3px 6px!important;border-radius:5px}.leaflet-control-attribution a{color:#dce6ed!important}.leaflet-bottom.leaflet-right{bottom:calc(5px + var(--safe));right:8px}.leaflet-popup-content{color:#17384c}
-#legend{position:absolute;inset:0 0 auto;z-index:700;height:28px;background:linear-gradient(90deg,#64d2ff,#2d8cf5,#6a4ed3,#d7378f,#ff9e46,#ffe641);box-shadow:0 1px 8px #0003;display:flex;align-items:center;justify-content:space-around;color:white;font-weight:700;text-shadow:0 1px 3px #000,0 0 5px #0009;font-size:12px}
+#legend{position:absolute;inset:0 0 auto;z-index:700;height:28px;background:linear-gradient(90deg,#cec087,#00a3e0,#005588,#ffaa00,#c10000,#ff77ff);box-shadow:0 1px 8px #0003;display:flex;align-items:center;justify-content:space-around;color:white;font-weight:700;text-shadow:0 1px 3px #000,0 0 5px #0009;font-size:12px}
 #legend.radar{background:linear-gradient(90deg,#cec087,#00a3e0,#005588,#ffaa00,#c10000,#ff77ff)}
 
 
@@ -146,7 +146,7 @@ const rainMotionOverlay=new MotionOverlay().addTo(map);
 let rainMotionRenderer=null;
 async function loadOptionalMotion(attempt=0){
  try{
-  await optionalResource('/rain-motion.js?v=6');
+  await optionalResource('/rain-motion.js?v=7');
   if(optionalDisposed||rainMotionRenderer||!window.SeaPointRainMotion)return;
   rainMotionRenderer=SeaPointRainMotion.createRenderer(rainMotionOverlay._canvas,{cacheSize:4,workingSize:256,gridSize:64,maxDisplacement:24});
   motionStatus=rainMotionRenderer.supported?'idle':'unsupported';
@@ -164,6 +164,7 @@ const motionFailures=new Map(),readableTiles=new Map();
 window.seapointMotionState=()=>({supported:!!(rainMotionRenderer&&rainMotionRenderer.supported),state:motionStatus,kind:motionWanted&&motionWanted.a.kind,pair:motionReadyKey,viewChanging:motionViewChanging,buffering:motionBuffered,prefetching:!!motionPrefetch,captureCacheSize:readableTiles.size,renderer:rainMotionRenderer&&rainMotionRenderer.stats});
 function hideRainMotion(){rainMotionOverlay._canvas.style.display='none';}
 function motionPairKey(a,b){return key(a)+'|'+key(b)+(a.kind==='observed'||a.global_tiles?'|view:'+motionViewRevision:'');}
+function motionOptions(a,b){return {forecast:a.kind==='forecast',fromId:key(a),toId:key(b),contextId:a.global_tiles?'view:'+motionViewRevision:JSON.stringify(a.bounds),...(a.kind==='forecast'&&provider(a)==='noaa-gfs'?{workingSize:192,gridSize:48,maxDisplacement:18}:{})};}
 function readableTile(image){
  const url=image.currentSrc||image.src;if(readableTiles.has(url))return readableTiles.get(url);
  const task=new Promise((resolve,reject)=>{const copy=new Image();copy.crossOrigin='anonymous';copy.decoding='async';const timer=setTimeout(()=>{copy.src='';reject(new Error('Radar pixels unavailable'));},6000);copy.onload=()=>{clearTimeout(timer);resolve(copy);};copy.onerror=()=>{clearTimeout(timer);reject(new Error('Radar pixels unavailable'));};copy.src=url;});
@@ -208,7 +209,7 @@ function prefetchFollowingMotion(a,b){
  const job={id,view:motionViewRevision};motionPrefetch=job;
  Promise.all([captureRainFrame(b,first),captureRainFrame(next,second)]).then(frames=>{
   if(motionViewChanging||((b.kind==='observed'||b.global_tiles)&&job.view!==motionViewRevision))return;
-  return rainMotionRenderer.prefetchPair(frames[0].pixels,frames[1].pixels,id);
+  return rainMotionRenderer.prefetchPair(frames[0].pixels,frames[1].pixels,id,motionOptions(b,next));
  }).catch(()=>{}).finally(()=>{if(motionPrefetch===job)motionPrefetch=null;});
 }
 function boundedMotionFailure(id){motionFailures.set(id,Date.now()+60000);while(motionFailures.size>12)motionFailures.delete(motionFailures.keys().next().value);}
@@ -222,10 +223,10 @@ function startMotionPreparation(){
  Promise.all([captureRainFrame(job.a,job.first),captureRainFrame(job.b,job.second)]).then(async frames=>{
   if(motionWanted!==job||motionViewChanging)return;
   if(frames[0].pixels.width!==frames[1].pixels.width||frames[0].pixels.height!==frames[1].pixels.height)throw new Error('Frame dimensions differ');
-  const prepared=await rainMotionRenderer.preparePair(frames[0].pixels,frames[1].pixels,job.id);
+  const prepared=await rainMotionRenderer.preparePair(frames[0].pixels,frames[1].pixels,job.id,motionOptions(job.a,job.b));
   if(motionWanted!==job||motionViewChanging)return;
   if(!prepared){boundedMotionFailure(job.id);motionStatus='unmatched';return;}
-  rainMotionOverlay.setBounds(frames[0].bounds);motionReadyKey=job.id;motionStatus='ready';
+  rainMotionOverlay._canvas.classList.toggle('rain-overlay',job.a.kind==='forecast');rainMotionOverlay.setBounds(frames[0].bounds);motionReadyKey=job.id;motionStatus='ready';
  }).catch(()=>{boundedMotionFailure(job.id);if(motionWanted===job)motionStatus='unavailable';}).finally(()=>{
   motionJob=null;
   if(motionWanted&&motionWanted!==job)startMotionPreparation();
@@ -255,7 +256,7 @@ function validGlobalFrame(frame,now){
  const g=frame.global_tiles;if(!g)return true;
  const hour=(frame.time-g.model_run)/3600;
  const cycle=Number.isFinite(g.model_run)?new Date(g.model_run*1000).toISOString().slice(0,13).replace(/\D/g,''):'';
- return Number.isInteger(g.model_run)&&g.model_run%21600===0&&now-g.model_run>=-60&&now-g.model_run<24*3600&&Number.isFinite(g.fetched_at)&&g.fetched_at>=g.model_run&&g.fetched_at<=now+60&&Number.isInteger(hour)&&hour>=1&&hour<=120&&g.max_zoom===4&&g.tile_size===256&&g.units==='mm/h'&&g.url_template==='data/world/'+cycle+'-'+String(hour).padStart(3,'0')+'-g1/{z}/{x}/{y}.png';
+ return Number.isInteger(g.model_run)&&g.model_run%21600===0&&now-g.model_run>=-60&&now-g.model_run<24*3600&&Number.isFinite(g.fetched_at)&&g.fetched_at>=g.model_run&&g.fetched_at<=now+60&&Number.isInteger(hour)&&hour>=1&&hour<=120&&g.max_zoom===4&&g.tile_size===256&&g.units==='mm/h'&&['g1','g2'].some(style=>g.url_template==='data/world/'+cycle+'-'+String(hour).padStart(3,'0')+'-'+style+'/{z}/{x}/{y}.png');
 }
 function validForecastFrame(frame,now=Date.now()/1000){
  return Number.isFinite(frame.model_run)&&now-frame.model_run>=-60&&now-frame.model_run<24*3600&&frame.time>=now-3600&&frame.time<=Math.ceil(now/3600)*3600+48*3600&&validGlobalFrame(frame,now);
@@ -310,7 +311,7 @@ function frameLayer(frame){
   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timeout);if(ok){loaded.set(id,layer);resolve(layer);}else{if(layer)map.removeLayer(layer);reject(new Error('Map frame unavailable'));}};
   const timeout=setTimeout(()=>finish(false),25000);
   if(frame.kind==='forecast'){
-   layer=L.imageOverlay(frame.url,frame.bounds||forecastMeta.bounds,{opacity:0,interactive:false,attribution:provider(frame)==='arome-antilles'?'Forecast: Météo-France, Etalab Open Licence 2.0':'Forecast: NOAA GFS'});
+   layer=L.imageOverlay(frame.url,frame.bounds||forecastMeta.bounds,{opacity:0,interactive:false,className:'rain-overlay',attribution:provider(frame)==='arome-antilles'?'Forecast: Météo-France, Etalab Open Licence 2.0':'Forecast: NOAA GFS'});
    layer.once('load',()=>finish(true));layer.once('error',()=>finish(false));
   }else{
    layer=L.tileLayer(frame.url,{opacity:0,tileSize:256,maxNativeZoom:7,maxZoom:12,className:'rain-overlay',attribution:'Radar: RainViewer'});

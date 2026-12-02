@@ -23,10 +23,20 @@ Unmatched rain grows or dissipates with a continuous premultiplied transition;
 it no longer switches images halfway through the interval. Missing WebGL or
 unreadable cross-origin pixels use an opacity-corrected image transition.
 
-Forecast motion is calculated over the complete regional source image, with a
-256-pixel working image and a 64-by-64 flow grid. Panning and zooming change its
-placement, not the computed rain field. Observed radar uses readable tiles over
+Forecast motion is calculated over the source image or geographic viewport
+context. GFS uses a 192-pixel working image and a 48-by-48 flow grid, appropriate
+to its coarse model cells; finer regional sources retain 256/64. The displacement
+limit scales with this working size, preserving the geographic search range.
+Observed radar retains its existing matching settings and readable tiles over
 the visible map. Neither path is limited to the area around Antigua.
+
+Hourly forecasts reject weak, strongly mismatched-intensity and ambiguous
+pattern matches. A preceding verified pair can break close matching ties, with
+a bounded score preference; a clearly better new image match overrides it.
+History is used only for the same endpoint identity and geographic context,
+and is discarded across model/source changes or a changed map view. New rain
+and dissipating rain do not acquire paths from unrelated cells. Pair history
+uses the existing bounded four-entry cache and the same browser worker.
 
 Only adjacent same-source images with normal observation/forecast spacing are
 interpolated. Source handoffs and coverage gaps do not receive synthetic rain.
@@ -49,13 +59,18 @@ resumes without skipping forward. The server adds no processing library.
 
 Forecast images use bounded cubic spatial sampling of the providers' rates.
 Regional AROME rates come from differences of validated hourly accumulations;
-GFS rates are instantaneous. Values stay within the four surrounding model values, with no new
-extrema or wet cells in dry areas. Light-rain opacity rises continuously from
-0 at 0.1 mm/hour to 200 at 0.6; stronger rates retain the existing colours and
-opacity. This removes hard cyan outlines and coarse display corners without
-increasing the model resolution. Versioned image names and a private cache
-manifest prevent old-style images being reused after deployment. Old image URLs
-remain readable for already-playing clients.
+GFS rates are instantaneous. Values stay within the four surrounding model
+values, with no new extrema or wet cells in dry areas. Both forecast sources
+use the live radar's published RainViewer Universal Blue rain colours and
+opacity, with the existing 0.1 mm/hour dry threshold and a smooth trace edge.
+The same legend and screen-space edge treatment serve both timeline sections.
+The standard Z=200R^1.6 relation places model mm/hour on this display palette;
+it does not turn model rain rates into measured radar reflectivity.
+
+New GFS s3, AROME v2 and global g2 image identities prevent reuse of the former
+forecast palette. Recently published legacy images remain readable. Both known
+world-tile style identities are accepted during rollover, while source age,
+coverage, checksum and path validation remain in force.
 
 Both models still change precipitation shape and intensity between hourly
 outputs. Those changes cannot establish the physical track of an individual
@@ -82,6 +97,10 @@ check.
 Pixel regressions also verify independent cells moving in opposite directions,
 verified movement with one missing directional confidence field, rejection of
 confident contradictory vectors, and common-field transfer from the worker.
+Forecast-specific tests cover a continuing track, a genuine reversal, new/rain
+dissipation with prior history, and history isolation across changed views and
+model identities. `browser_forecast_style.py` checks original real-model
+endpoints and history transfer through the actual worker, using supplied PNGs.
 
 ## Motion-pair handover
 
