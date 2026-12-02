@@ -14,6 +14,14 @@ test('public checks fetch actual regional and worldwide image bytes through 48 h
   assert.equal(f.calls.filter(p => p.endsWith('.png')).length, 6);
   assert.equal(f.calls.filter(p => p.endsWith('ready.json')).length, 3);
 });
+test('new rain-style generations verify without accepting arbitrary asset paths', async () => {
+  const [health,manifest]=publication();
+  for(const frame of manifest.frames)frame.global_tiles.url_template=frame.global_tiles.url_template.replace('-g1/','-g2/');
+  const f=fetchPublication(health,manifest);
+  assert.equal((await verifyImages(manifest,{...f,now:NOW})).world_images,3);
+  manifest.frames[1].global_tiles.url_template=manifest.frames[1].global_tiles.url_template.replace('-g2/','-g9/');
+  await assert.rejects(verifyImages(manifest,{...fetchPublication(health,manifest),now:NOW}),/template/);
+});
 test('healthy metadata cannot conceal a missing or altered regional image', async () => {
   for (const body of [new Response('', {status: 404}), Buffer.from('not the published PNG')]) {
     const [health, manifest] = publication();

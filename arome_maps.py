@@ -26,7 +26,7 @@ UTC = timezone.utc
 SOURCE = 'Météo-France AROME Antilles'
 BOUNDS = [[10.0, -68.0], [22.9, -55.0]]
 HOST = 'https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt'
-MANIFEST_NAME = 'manifest-arome-v1.json'
+MANIFEST_NAME = 'manifest-arome-v2.json'
 MAX_PACKAGE_BYTES = 10_000_000
 MAX_RECORD_BYTES = 3_000_000
 MAX_MANIFEST_BYTES = 32_768
@@ -197,7 +197,7 @@ class AromeMaps:
 
     @staticmethod
     def _image_name(cycle, hour):
-        return f'arome-{cycle:%Y%m%d%H}-{hour:03d}-v1.png'
+        return f'arome-{cycle:%Y%m%d%H}-{hour:03d}-v2.png'
 
     def _restore(self):
         path = self.directory / MANIFEST_NAME
@@ -332,7 +332,7 @@ class AromeMaps:
                 self.building = False
 
     def image(self, name):
-        if not isinstance(name, str) or not re.fullmatch(r'arome-\d{10}-\d{3}-v1\.png', name):
+        if not isinstance(name, str) or not re.fullmatch(r'arome-\d{10}-\d{3}-v[12]\.png', name):
             return None
         path = self.directory / name
         try:

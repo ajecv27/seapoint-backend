@@ -99,9 +99,56 @@ const opts={workingSize:128,gridSize:20,maxDisplacement:18};
  assert(east[0]>8&&east[2]>.9);assert(west[0]<-5&&west[1]<-3&&west[2]>.9);
  assert(m.motionCoverage>.9);
 }
+{
+ // Consecutive forecast frames retain a supported path; a clear reversal in
+ // the next real image still overrides that weak preference for continuity.
+ const options={...opts,forecast:true};
+ const a=frame(256,256,[{x:80,y:100,rx:35,ry:32}]);
+ const b=frame(256,256,[{x:104,y:100,rx:35,ry:32}]);
+ const c=frame(256,256,[{x:128,y:100,rx:35,ry:32}]);
+ const previous=computeMotion(a,b,options);
+ const next=computeMotion(b,c,{...options,previous});
+ assert.equal(next.mode,'motion');assert.equal(next.temporalGuidance,true);
+ assert(nearFlow(next,52,50,10)[0]>10);
+ const reverse=computeMotion(b,a,{...options,previous});
+ assert.equal(reverse.mode,'motion');assert(nearFlow(reverse,52,50,10)[0]<-10);
+ const clear=frame();
+ for(const result of [computeMotion(clear,c,{...options,previous}),computeMotion(c,clear,{...options,previous})]){
+  assert.equal(result.mode,'blend');assert(result.common.every(v=>v===0));
+ }
+ const observed=computeMotion(b,c,opts),withUnwantedHistory=computeMotion(b,c,{...opts,forecast:false,previous});
+ assert.deepEqual(observed.common,withUnwantedHistory.common);
+ assert.deepEqual(observed.forward,withUnwantedHistory.forward);
+ assert.equal(withUnwantedHistory.temporalGuidance,false);
+}
+{
+ // Independent forecast regions retain different directions, including when
+ // neither is the prevailing movement elsewhere on the map.
+ const a=frame(256,256,[{x:65,y:65,rx:30,ry:26},{x:180,y:185,rx:26,ry:30}]);
+ const b=frame(256,256,[{x:89,y:65,rx:30,ry:26},{x:162,y:173,rx:26,ry:30}]);
+ const m=computeMotion(a,b,{...opts,forecast:true});
+ assert.equal(m.mode,'motion');
+ assert(nearFlow(m,32.5,32.5,10)[0]>8);assert(nearFlow(m,90,92.5,10)[0]<-5);
+}
 async function testPrefetch(){
  const a=frame(64,64,[{x:25,y:30,rx:12,ry:10}]),b=frame(64,64,[{x:29,y:32,rx:12,ry:10}]);
  const motion=computeMotion(a,b,opts),canvas={width:17,height:19,getContext:()=>null};
+ const history=new RainMotionRenderer({getContext:()=>null},{cacheSize:4});history.supported=true;
+ const requests=[];
+ history._compute=async(a,b,key,priority,options)=>{
+  requests.push(options);return {...motion,fromId:options.fromId,toId:options.toId,contextId:options.contextId};
+ };
+ await history.prefetchPair(a,b,'AB',{forecast:true,fromId:'A',toId:'B',contextId:'view-1'});
+ assert(!requests.at(-1).previous);
+ await history.prefetchPair(a,b,'BC',{forecast:true,fromId:'B',toId:'C',contextId:'view-1'});
+ assert.equal(requests.at(-1).previous.common,motion.common);
+ await history.prefetchPair(a,b,'CD-new-view',{forecast:true,fromId:'C',toId:'D',contextId:'view-2'});
+ assert(!requests.at(-1).previous,'History crossed a changed geographic view');
+ await history.prefetchPair(a,b,'CD-new-source',{forecast:true,fromId:'C-new-model',toId:'D',contextId:'view-1'});
+ assert(!requests.at(-1).previous,'History crossed a model/source handoff');
+ await history.prefetchPair(a,b,'CD-observed',{forecast:false,fromId:'C',toId:'D',contextId:'view-1'});
+ assert(!requests.at(-1).previous,'Forecast history affected observed radar');
+ assert(history.stats.cacheSize<=4);history.dispose();
  const renderer=new RainMotionRenderer(canvas,{cacheSize:99});
  renderer.supported=true;renderer._state='ready';renderer._generation=7;
  const previous={key:'previous',motion};renderer._pair=previous;

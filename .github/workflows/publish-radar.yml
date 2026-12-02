@@ -71,6 +71,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_static_site.py'
           python -m unittest discover -s tests -p 'test_global_forecast.py'
           node tests/global_rain_test.js
+          node tests/rain_motion_test.js
           node --test .github/actions/wait-pages-artifact/wait.test.cjs
           node --test tests/radar_publication_test.cjs tests/radar_watchdog_test.cjs
       - name: Prepare a complete buffered forecast

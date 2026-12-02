@@ -21,7 +21,7 @@ LOG = logging.getLogger(__name__)
 HORIZON_HOURS = 48
 # Version public image URLs as well as the private manifest so old styles are
 # neither restored after restart nor reused from a browser's image cache.
-RENDER_STYLE = 's2'
+RENDER_STYLE = 's3'
 MANIFEST_NAME = f'manifest-{RENDER_STYLE}.json'
 MAX_MANIFEST_BYTES = 32_768
 MAX_IMAGE_BYTES = 4_000_000
@@ -50,23 +50,29 @@ def precipitation_range(index):
     raise ValueError('No instantaneous precipitation-rate field')
 
 
-def rgba(rates):
-    """Forecast scale in mm/hour, with a continuous light-rain opacity edge.
+# RainViewer Universal Blue, rain column, -10 through 65 dBZ inclusive.
+# Published table: https://www.rainviewer.com/api/color-schemes.html
+# The data source keeps its own precipitation units. Z=200*R**1.6 is used only
+# to place model mm/h on the same display colours as the observed rain layer;
+# it is not a measured or newly predicted radar-reflectivity field.
+_RADAR_HEX = "63615914 66635a19 69665c1e 6c685d24 6f6b5f29 726e612e 75706234 78736439 7c75653e 7f786744 827b6949 857d6a4e 88806c54 8b826d59 8e856f5e 92887164 9e93756e aa9e7978 b6a97e82 c2b4828c cec08796 d2c48ba0 d6c88faa dacc93b4 ded097be 88ddeeff 6cd1ebff 51c5e8ff 36bae5ff 1baee2ff 00a3e0ff 009ad5ff 0091caff 0088bfff 007fb4ff 0077aaff 0070a3ff 00699cff 006295ff 005b8eff 005588ff 005180ff 004e78ff 004a70ff 004768ff ffee00ff ffe000ff ffd200ff ffc500ff ffb700ff ffaa00ff ff9f00ff ff9500ff ff8b00ff ff8100ff ff4400ff f23600ff e62800ff d91b00ff cd0d00ff c10000ff a80000ff 8f0000ff 760000ff 5d0000ff ffaaffff ff9fffff ff95ffff ff8bffff ff81ffff ff77ffff ff6cffff ff62ffff ff58ffff ff4effff ffffffff".split()
+_RADAR_RGBA = np.array([list(bytes.fromhex(value)) for value in _RADAR_HEX])
+_RADAR_DBZ = np.arange(-10, 66)
 
-    The same thresholds and colours describe intensity. Opacity rises smoothly
-    from 0 at 0.1 mm/hour to the existing 200 at 0.6, avoiding a solid outline
-    around every tiny amount of forecast drizzle.
-    """
-    levels = np.array([0.1, 0.5, 2.5, 7.5, 15, 30, 60])
-    colors = np.array([[100, 210, 255], [45, 140, 245], [106, 78, 211],
-                       [215, 55, 143], [255, 158, 70], [255, 230, 65], [255, 255, 190]])
-    pixels = np.zeros((*rates.shape, 4), dtype=np.uint8)
-    safe_rates = np.where(np.isfinite(rates), rates, 0)
+
+def rgba(rates):
+    """Use the live radar's rain palette, with a transparent, smooth dry edge."""
+    safe = np.where(np.isfinite(rates) & (rates > 0), rates, 0)
+    dbz = 10 * np.log10(200 * np.maximum(safe, 1e-12) ** 1.6)
+    pixels = np.empty((*safe.shape, 4), dtype=np.uint8)
     for channel in range(3):
-        pixels[..., channel] = np.interp(safe_rates, levels, colors[:, channel]).astype(np.uint8)
-    edge = np.clip((safe_rates - 0.1) / 0.5, 0, 1)
-    opacity = 200 * edge * edge * (3 - 2 * edge)
-    pixels[..., 3] = np.rint(np.where(np.isfinite(rates), opacity, 0)).astype(np.uint8)
+        pixels[..., channel] = np.rint(np.interp(dbz, _RADAR_DBZ, _RADAR_RGBA[:, channel])).astype(np.uint8)
+    # Keep the existing 0.1 mm/h dry threshold. Fade trace edges into the same
+    # published opacity, rather than giving each forecast cell a solid rim.
+    edge = np.clip((safe - .1) / .2, 0, 1)
+    alpha = np.interp(dbz, _RADAR_DBZ, _RADAR_RGBA[:, 3]) * edge * edge * (3 - 2 * edge)
+    pixels[..., 3] = np.rint(alpha).astype(np.uint8)
+    pixels[safe <= .1] = 0
     return pixels
 
 
@@ -319,7 +325,7 @@ class ForecastMaps:
                 self.building = False
 
     def image(self, name):
-        if not re.fullmatch(r'\d{10}-\d{3}(?:-s2)?\.png', name):
+        if not re.fullmatch(r'\d{10}-\d{3}(?:-s[23])?\.png', name):
             return None
         path = self.directory / name
         return path.read_bytes() if path.is_file() else None

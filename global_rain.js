@@ -111,7 +111,7 @@
   if(!root.L)throw new Error('Global rain requires the map library');
   if(!Layer){const L=root.L;Layer=L.Layer.extend({
    initialize(frame,options){this.frame=frame;this.options=options||{};this.opacity=0;this._generation=0;this._viewKey=null;this._pending=null;this._retryAt=0;},
-   onAdd(map){this._map=map;this.canvas=L.DomUtil.create('canvas','global-rain-view');this.canvas.width=this.canvas.height=1;this.canvas.style.cssText='position:absolute;pointer-events:none;opacity:0;';map.getPane('overlayPane').appendChild(this.canvas);},
+   onAdd(map){this._map=map;this.canvas=L.DomUtil.create('canvas','global-rain-view rain-overlay');this.canvas.width=this.canvas.height=1;this.canvas.style.cssText='position:absolute;pointer-events:none;opacity:0;';map.getPane('overlayPane').appendChild(this.canvas);},
    onRemove(){this._generation++;canvases.delete(this);if(this.canvas)this.canvas.remove();this._map=null;},
    getEvents(){return {moveend:this._move,zoomend:this._move,viewreset:this._reset};},
    _move(){this._reset();if(this.opacity>0)this.ensureView().catch(()=>{});},
