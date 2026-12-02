@@ -22,6 +22,31 @@ def png():
 
 
 class StaticPublicationTests(unittest.TestCase):
+    def test_real_provider_versioned_images_reach_the_selector_and_publication(self):
+        from forecast_maps import RENDER_STYLE
+        from global_forecast import STYLE,BOUNDS,MAX_ZOOM,TILE_SIZE
+        cycle=datetime.fromtimestamp(RUN,timezone.utc)
+        def reader(url,span=None):
+            return b'1:0:x:PRATE:surface:1 hour fcst:\n2:10:x:END:\n'if url.endswith('.idx')else b'GRIB'
+        with tempfile.TemporaryDirectory()as directory:
+            output=Path(directory)
+            gfs=ForecastMaps(directory=output/'cache',reader=reader,renderer=lambda raw,stamp:png(),
+                clock=lambda:NOW,horizon_hours=PUBLISH_HORIZON_HOURS)
+            gfs._build(cycle)
+            service=RegionalForecastMaps(gfs=gfs,arome=Provider({'status':'unavailable','frames':[]}),
+                clock=lambda:NOW,horizon_hours=PUBLISH_HORIZON_HOURS)
+            data=service.snapshot()
+            self.assertTrue(data['coverage_complete'],'Current provider filenames were rejected by the selector')
+            self.assertTrue(all(f['url'].endswith('-'+RENDER_STYLE+'.png')for f in data['frames']))
+            descriptors=[dict(time=f['time'],model_run=RUN,fetched_at=NOW,bounds=BOUNDS,units='mm/h',
+                max_zoom=MAX_ZOOM,tile_size=TILE_SIZE,
+                url_template=f'data/world/{cycle:%Y%m%d%H}-{(f["time"]-RUN)//3600:03d}-{STYLE}/{{z}}/{{x}}/{{y}}.png')
+                for f in data['frames']]
+            manifest=publish_forecast(service,data,output,NOW,descriptors)
+            self.assertTrue(manifest['global_coverage'])
+            self.assertGreaterEqual(manifest['available_until'],NOW+72*3600)
+            self.assertTrue(all('-'+RENDER_STYLE+'-'in f['url']for f in manifest['frames']))
+
     def service(self, **kwargs):
         service = RegionalForecastMaps(
             gfs=Provider(report(last=79)), arome=Provider(report('arome')),
