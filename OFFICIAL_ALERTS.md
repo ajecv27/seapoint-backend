@@ -43,6 +43,17 @@ forecast returns 200. A failed refresh keeps a still-valid saved report with
 `status: stale`; an expired or unverified report is not advertised as current.
 Conditional HTTP revalidation does not rewrite the bulletin's issue time.
 
+The dashboard's `forecast.synopsis` explains the official discussion in everyday
+language. Recognized jargon is simplified without generating a new forecast or
+adding confidence. Locations, timing, probabilities, negation and hazard
+sentences remain; unfamiliar wording is retained instead of guessed. Sentences
+are complete, without an arbitrary character cutoff. `source_synopsis` retains
+the exact extracted official discussion and `synopsis_style: plain_language`
+identifies the adaptation. The source link and raw `/bulletin` remain available.
+Marine notices, formal alert names and the Met Office's issue/validity times
+are unchanged. Conversion happens once per bulletin refresh, uses no extra
+service or key, and works with the existing phone client's synopsis field.
+
 The existing `/bulletin` HTML endpoint shares the same five-minute source cache.
 Concurrent requests share a refresh. Marine cautions in the daily forecast are
 preserved as forecast prose, separately from formally verified alert products.
