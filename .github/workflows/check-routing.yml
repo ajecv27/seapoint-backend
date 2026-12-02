@@ -23,6 +23,9 @@ on:
       - 'android-client/online-routing/**'
       - '.github/workflows/check-routing.yml'
       - '.github/workflows/publish-radar.yml'
+      - '.github/workflows/radar-watchdog.yml'
+      - '.github/scripts/radar-watchdog.cjs'
+      - 'tests/radar_watchdog_test.cjs'
       - '.github/actions/wait-pages-artifact/**'
   push:
     branches: [main]
@@ -45,6 +48,9 @@ on:
       - 'android-client/online-routing/**'
       - '.github/workflows/check-routing.yml'
       - '.github/workflows/publish-radar.yml'
+      - '.github/workflows/radar-watchdog.yml'
+      - '.github/scripts/radar-watchdog.cjs'
+      - 'tests/radar_watchdog_test.cjs'
       - '.github/actions/wait-pages-artifact/**'
   workflow_dispatch:
 
@@ -101,6 +107,7 @@ jobs:
           cache-dependency-path: .github/actions/wait-pages-artifact/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/actions/wait-pages-artifact
       - run: node --test .github/actions/wait-pages-artifact/wait.test.cjs
+      - run: node --test tests/radar_watchdog_test.cjs
       - name: Create a non-weather artifact for the live readiness check
         run: node -e "require('fs').writeFileSync('readiness-smoke.txt', 'SeaPoint artifact readiness check')"
       - uses: actions/upload-artifact@v4

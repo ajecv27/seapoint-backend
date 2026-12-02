@@ -39,9 +39,26 @@ The longer buffer covers delayed scheduled jobs; it is not a promise of newer
 source data or guaranteed hourly publication. AROME supplies regional detail where
 available; GFS supplies remaining hours. Sources are not morphed across models.
 
+`Check radar freshness` provides a second recovery path at minutes 7 and 37,
+and after successful main-branch app/backend checks. It reads the public health
+and manifest, requests a new publication when the last publication is three
+hours old, a source model approaches eighteen hours old, or complete worldwide
+48-hour coverage is missing. It skips the request while a publisher is queued
+or running. Healthy publications do not trigger redundant builds.
+
+The recovery job uses the repository's built-in Actions token to dispatch the
+existing main-branch publisher; it needs no additional account or secret. Its
+privileged workflow-run trigger accepts only successful pushes from this same
+repository's main branch. Both schedules still depend on GitHub availability.
+The recovery check does not extend source freshness limits or rewrite original
+model times. A delayed update cannot turn expired forecast data into fresh data.
+
 Every PNG is decoded and checked before the manifest switches. A failed build
-does not deploy, so Pages retains the last successful artifact. Immutable image
-URLs include a content digest, and prior generations remain for 24 hours for
+does not deploy, so Pages retains the last successful artifact.
+Each upload uses a run-and-attempt-specific artifact name shared by the upload,
+readiness check and deployment. Retrying a run cannot collide with its earlier
+upload; the exact ID, unique name and consecutive visibility checks still apply.
+Immutable image URLs include a content digest, and prior generations remain for 24 hours for
 already-open pages. Cached public model downloads are reused between builds.
 Generated weather and binary assets are not committed to Git history.
 

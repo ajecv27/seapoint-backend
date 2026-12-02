@@ -29,6 +29,15 @@ test('an old upload with the same name is never mistaken for this upload', async
   const h = harness([{artifacts: [{id: 122, name: 'github-pages', size: 4096}]}, visible]);
   await h.run();assert.equal(h.calls(), 3);
 });
+test('retry-specific names select the new upload while prior attempts remain', async () => {
+  const artifactName = 'radar-pages-46593222234-2';
+  const artifacts = [{id: 121, name: 'github-pages', size: 4096},
+    {id: 122, name: 'radar-pages-46593222234-1', size: 4096},
+    {id: 123, name: artifactName, size: 4096}];
+  const h = harness([{artifacts}], {artifactName});
+  await h.run(); assert.equal(h.calls(), 2);
+  await assert.rejects(harness([{artifacts: artifacts.slice(0, 2)}], {artifactName}).run(), /deadline/);
+});
 test('a disappearing upload resets the consecutive confirmation count', async () => {
   const h = harness([visible, {artifacts: []}, visible, visible]);
   await h.run();assert.equal(h.calls(), 4);
