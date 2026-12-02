@@ -27,6 +27,8 @@ class PlainSynopsisTests(unittest.TestCase):
                          'There is a small chance of thunderstorms tonight.')
         self.assertEqual(simplify('Moist air may lead to a low chance of showers tonight.'),
                          'There may be a small chance of showers tonight.')
+        self.assertEqual(simplify('Moist air will lead to a higher chance of showers and rain tonight.'),
+                         'Showers and rain are more likely tonight.')
 
     def test_known_probability_is_kept_instead_of_being_reinterpreted(self):
         self.assertEqual(simplify('A 70 percent or high chance of evening showers.'),
@@ -78,6 +80,13 @@ class PlainSynopsisTests(unittest.TestCase):
                          'Warm and dry air should limit showers.')
         self.assertEqual(simplify('A more stable air mass is expected tomorrow.'),
                          'More stable air is expected tomorrow.')
+        self.assertEqual(simplify('An unusually stable airmass is expected tomorrow.'),
+                         'An unusually stable body of air is expected tomorrow.')
+
+    def test_conditional_outlook_is_not_split_into_an_unconditional_forecast(self):
+        source = 'If the winds change, showers may pass, with drier conditions expected tomorrow.'
+        self.assertEqual(simplify(source),
+                         'If the winds change, showers may pass, with drier weather expected tomorrow.')
 
     def test_complete_text_is_retained_including_a_later_hazard(self):
         source = CURRENT + ' Winds may strengthen later. Heavy showers could cause flooding.'

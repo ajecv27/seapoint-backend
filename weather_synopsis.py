@@ -37,7 +37,7 @@ def _chance_sentence(sentence):
         return sentence
     event, detail = match['event'].lower(), match['detail']
     modal, chance = match['modal'].lower(), (match['chance'] or '').lower()
-    plural = event.endswith(('showers', 'thunderstorms'))
+    plural = ' and ' in event or event.endswith(('showers', 'thunderstorms'))
     if chance in ('slight', 'low'):
         verb = 'is' if modal in ('will', 'is expected to') else modal + ' be'
         return f'There {verb} a small chance of {event}{detail}.'
@@ -56,11 +56,16 @@ def plain_language_synopsis(source):
         return ''
     # Turn a trailing weather change into a separate complete sentence, keeping
     # the timing rather than guessing it from the server/phone clock.
-    text = _replace(text,
-        r'\s+with\s+((?:(?:much|slightly|generally|mostly)\s+)?'
-        r'(?:drier|wetter|cooler|warmer|windier|calmer|settled|dry)\s+(?:conditions|weather))'
-        r'\s+expected\s+([^.!?]+)',
-        lambda m: '. ' + _capital(_replace(m[1], r'\bconditions\b', 'weather')) + ' is expected ' + m[2])
+    sentences = []
+    for sentence in re.split(r'(?<=[.!?])\s+', text):
+        if not re.search(r'\b(?:if|unless|provided|depending|whether)\b', sentence, re.I):
+            sentence = _replace(sentence,
+                r'\s+with\s+((?:(?:much|slightly|generally|mostly)\s+)?'
+                r'(?:drier|wetter|cooler|warmer|windier|calmer|settled|dry)\s+(?:conditions|weather))'
+                r'\s+expected\s+([^.!?]+)',
+                lambda m: '. ' + _capital(_replace(m[1], r'\bconditions\b', 'weather')) + ' is expected ' + m[2])
+        sentences.append(sentence)
+    text = ' '.join(sentences)
     text = ' '.join(_chance_sentence(sentence.strip())
                     for sentence in re.split(r'(?<=[.!?])\s+', text) if sentence.strip())
     replacements = (
@@ -73,7 +78,8 @@ def plain_language_synopsis(source):
         (r'\b(?:a|an) ((?:(?:more|less|relatively|generally) )?'
          r'(?:drier|dry|moist|wetter|warm|cool|stable|unstable)'
          r'(?: and (?:dry|moist|warm|cool|stable|unstable))?) air\s*mass\b', r'\1 air'),
-        (r'\bair\s*mass\b', 'air'),
+        (r'\b(drier|dry|moist|wetter|warm|cool) air\s*mass\b', r'\1 air'),
+        (r'\bair\s*mass\b', 'body of air'),
         (r'\bmoisture advection\b', 'moist air moving in'),
         (r'\blow[- ]level wind\s*flow\b', 'winds near the ground'),
         (r'\bwindflow\b', 'winds'),
