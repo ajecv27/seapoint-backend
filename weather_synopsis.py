@@ -15,6 +15,27 @@ def _capital(text):
 
 
 def _chance_sentence(sentence):
+    # A common bulletin explains possible showers via generic moist-air motion.
+    # Rephrase that whole explanation; retain the source's likelihood and wind
+    # strength rather than leaving a string of individually replaced jargon.
+    moist = re.fullmatch(
+        r'(?:available|some|lingering|shallow)?\s*(?:low[- ]level\s+)?'
+        r'moisture(?:\s+pockets)?\s+moving\s+(?:across|through|into|over)\s+'
+        r'the\s+(?:region|area)(?:\s+on\s+the\s+(?:prevailing\s+)?'
+        r'(?P<wind>light|moderate|fresh|strong)\s+winds)?\s+'
+        r'(?P<modal>could|may|can|should|will)\s+(?:trigger|produce|bring|support)\s+'
+        r'(?P<event>(?:(?:brief|passing|scattered|isolated|heavy|light|moderate)\s+)*'
+        r'(?:shower activity|showers|rain|thunderstorms))'
+        r'(?P<time>\s+(?:today|tonight|tomorrow|this morning|this afternoon|this evening))?[.!?]?',
+        sentence, re.I)
+    if moist:
+        event = re.sub(r'\bshower activity\b', 'showers', moist['event'].lower())
+        likelihood = 'expected' if moist['modal'].lower() == 'will' else (
+            'likely' if moist['modal'].lower() == 'should' else 'possible')
+        verb = 'are' if event.endswith(('showers', 'thunderstorms')) else 'is'
+        cause = (moist['wind'].lower() + ' winds bring in moist air' if moist['wind']
+                 else 'moist air moves through the area')
+        return f"{_capital(event)} {verb} {likelihood}{moist['time'] or ''} as {cause}."
     match = re.fullmatch(
         r'(?P<cause>.+?)\s+(?P<modal>will|should|may|could|can|is expected to)\s+'
         r'(?:result in|lead to|bring)\s+(?:a\s+)?'
@@ -85,6 +106,9 @@ def plain_language_synopsis(source):
         (r'\bwindflow\b', 'winds'),
         (r'\bshallow moisture\b', 'a small amount of moist air'),
         (r'\bavailable moisture\b', 'moist air'),
+        (r'\b(?:available\s+)?low[- ]level moisture(?: pockets)?\b', 'moist air'),
+        (r'\bmoisture pockets\b', 'patches of moist air'),
+        (r'\bprevailing\s+(light|moderate|fresh|strong)\s+winds\b', r'\1 winds'),
         (r'\b(a|an|the) upper[- ]level trough\b',
          lambda m: ('the' if m[1].lower() == 'the' else 'an') + ' area of low pressure high in the air'),
         (r'\bupper[- ]level trough\b', 'low pressure high in the air'),

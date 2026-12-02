@@ -36,6 +36,20 @@ Run `python -m unittest discover -s tests -p 'test_*.py'` with existing dependen
 
 ## Official forecast freshness
 
+`Publish official weather` independently checks public Met Office sources every
+five minutes and publishes a country-scoped snapshot on the `weather-data`
+branch at `AG/latest.json`. It does not query paid weather or tide APIs. Country
+metadata, the exact source synopsis, and all original issue/check/expiry bounds
+are retained. A fresh, current national bulletin is required before publishing;
+the collector captures that same bulletin for marine-alert reconciliation.
+
+The Android dashboard reads this small public snapshot first, sharing one
+conditional request between weather and alerts. It polls each minute while open
+and checks again on resume. When a snapshot is old or unavailable, its original
+source validity remains authoritative and the live backend is a fallback. A
+stale absence check cannot establish an all-clear. Current providers cover
+Antigua and Barbuda only; unsupported countries do not receive Antigua data.
+
 `GET /official-weather` exposes the current Antigua Met Office national forecast
 with its original `issued_at` and `valid_until`, separate retrieval/check times,
 cache age and source age. Initial refresh returns HTTP 202 immediately; a current

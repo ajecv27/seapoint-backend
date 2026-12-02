@@ -14,6 +14,24 @@ PLAIN = ('Showers are more likely across the Leeward Islands tonight. '
 
 
 class PlainSynopsisTests(unittest.TestCase):
+    def test_new_moisture_pocket_wording_remains_plain_as_bulletins_change(self):
+        source = ('Available low-level moisture pockets moving across the region on '
+                  'the prevailing moderate winds could trigger shower activity.')
+        expected = 'Showers are possible as moderate winds bring in moist air.'
+        self.assertEqual(simplify(source), expected)
+        self.assertEqual(simplify(expected), expected)
+        self.assertEqual(simplify(source.replace('could', 'will').replace('activity.', 'activity tonight.')),
+            'Showers are expected tonight as moderate winds bring in moist air.')
+        self.assertEqual(simplify(source + ' Heavy showers could cause flooding in Barbuda.'),
+            expected + ' Heavy showers could cause flooding in Barbuda.')
+
+    def test_plain_wording_does_not_move_named_weather_to_a_different_place(self):
+        source = 'Moisture pockets over Barbados may bring heavy rain at 6 pm.'
+        self.assertEqual(simplify(source), 'Patches of moist air over Barbados may bring heavy rain at 6 pm.')
+        source = 'If low-level moisture increases, showers may occur in Antigua only.'
+        self.assertIn('If', simplify(source))
+        self.assertIn('Antigua only', simplify(source))
+
     def test_current_met_wording_becomes_two_complete_everyday_sentences(self):
         self.assertEqual(simplify(CURRENT), PLAIN)
         self.assertNotIn('no rain', simplify(CURRENT).lower())
