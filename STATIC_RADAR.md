@@ -54,8 +54,11 @@ The recovery check does not extend source freshness limits or rewrite original
 model times. A delayed update cannot turn expired forecast data into fresh data.
 
 Every PNG is decoded and checked before the manifest switches. A failed build
-does not deploy, so Pages retains the last successful artifact. Immutable image
-URLs include a content digest, and prior generations remain for 24 hours for
+does not deploy, so Pages retains the last successful artifact.
+Each upload uses a run-and-attempt-specific artifact name shared by the upload,
+readiness check and deployment. Retrying a run cannot collide with its earlier
+upload; the exact ID, unique name and consecutive visibility checks still apply.
+Immutable image URLs include a content digest, and prior generations remain for 24 hours for
 already-open pages. Cached public model downloads are reused between builds.
 Generated weather and binary assets are not committed to Git history.
 
