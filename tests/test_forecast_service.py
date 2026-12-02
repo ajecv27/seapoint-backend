@@ -77,6 +77,19 @@ class RegionalForecastTests(unittest.TestCase):
         self.assertEqual(segments[0]['end_time'], RUN + 48 * HOUR)
         self.assertEqual(segments[1]['start_time'], RUN + 49 * HOUR)
 
+    def test_new_palette_versions_are_accepted_without_accepting_arbitrary_versions(self):
+        gfs,arome=report(),report('arome')
+        for frame in gfs['frames']:frame['url']=frame['url'].replace('-s2.png','-s3.png')
+        for frame in arome['frames']:frame['url']=frame['url'].replace('-v1.png','-v2.png')
+        result=self.service(gfs=gfs,arome=arome).snapshot()
+        self.assertTrue(result['coverage_complete'])
+        self.assertEqual(result['resolution_range_km'],[2.5,28])
+        for frame in gfs['frames']:frame['url']=frame['url'].replace('-s3.png','-s9.png')
+        for frame in arome['frames']:frame['url']=frame['url'].replace('-v2.png','-v9.png')
+        result=self.service(gfs=gfs,arome=arome).snapshot()
+        self.assertFalse(result['coverage_complete'])
+        self.assertEqual(result['frames'],[])
+
     def test_missing_regional_hour_uses_gfs_without_losing_future_hours(self):
         arome = report('arome')
         arome['frames'] = [frame for frame in arome['frames']

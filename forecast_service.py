@@ -21,14 +21,14 @@ PROVIDERS = {
         'bounds': [[10.0, -68.0], [23.0, -55.0]],
         'period_seconds': 0, 'value_semantics': 'instantaneous_rate',
         'maximum_step': 120,
-        'name': re.compile(r'\d{10}-\d{3}(?:-s2)?\.png'),
+        'name': re.compile(r'\d{10}-\d{3}(?:-s[23])?\.png'),
     },
     'arome-antilles': {
         'source': 'Météo-France AROME Antilles', 'resolution_km': 2.5,
         'bounds': [[10.0, -68.0], [22.9, -55.0]],
         'period_seconds': HOUR, 'value_semantics': 'previous_hour_mean',
         'maximum_step': 48,
-        'name': re.compile(r'arome-\d{10}-\d{3}-v1\.png'),
+        'name': re.compile(r'arome-\d{10}-\d{3}-v[12]\.png'),
     },
 }
 
@@ -91,10 +91,11 @@ class RegionalForecastMaps:
                     not spec['name'].fullmatch(name)):
                 continue
             # Validate URL timestamp/step identity, not just the filename shape.
-            expected = (f'arome-{cycle}-{step:03d}-v1.png' if provider == 'arome-antilles'
-                        else f'{cycle}-{step:03d}-s2.png')
-            legacy = f'{cycle}-{step:03d}.png'
-            if name != expected and not (provider == 'noaa-gfs' and name == legacy):
+            expected = ({f'arome-{cycle}-{step:03d}-v{version}.png' for version in (1,2)}
+                        if provider == 'arome-antilles' else
+                        {f'{cycle}-{step:03d}-s{version}.png' for version in (2,3)} |
+                        {f'{cycle}-{step:03d}.png'})
+            if name not in expected:
                 continue
             frames[stamp] = {
                 'time': stamp, 'url': url, 'provider': provider,
