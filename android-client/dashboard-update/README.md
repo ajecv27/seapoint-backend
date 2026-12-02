@@ -1,5 +1,33 @@
 # SeaPoint dashboard and navigation demo update
 
+## Automatic official bulletin updates
+
+The combined updater now reads a published, country-checked Met Office snapshot
+before contacting the application server. A fresh snapshot can fill the official
+weather card even while the Free Render service is asleep. The dashboard checks
+again every minute while open and on resume; no restart or manual refresh is
+required when a new bulletin appears. The public publisher checks official
+sources every five minutes. These are polling intervals, not instant push
+notifications or a guarantee that a closed phone app can run continuously.
+
+Source issue, check and expiry times remain unchanged. A failed check does not
+turn an expired or unverified no-alert report into “No alerts.” Valid published
+warnings remain available only within their original source bounds. Conditional
+HTTP 304 replies reuse the same source clocks. A newer accepted bulletin cannot
+be replaced by an older cached issue.
+
+The uploaded location picker currently supports Antigua and Barbuda. The
+synopsis names the selected island, while the snapshot identifies the issuing
+country. Data for another country is rejected; it is never replaced with an
+Antigua bulletin. Additional countries require their own official providers.
+Plain-language formatting also applies to restored cached text and preserves
+source places, hazards, numbers and uncertainty.
+
+Run the latest `dashboard-cleanup-update.ps1` once to install these changes,
+then analyze, stop and run the phone app. This version also includes the earlier
+dashboard cleanup and overnight advisory fixes. All original app code stays
+private; only new patch code and reviewed hashes are included in the updater.
+
 ## Advisory retention and compact dashboard update
 
 Known alerts with an explicit Met Office source-validity bound survive an
