@@ -1,4 +1,4 @@
-# SeaPoint dashboard cleanup update. Windows PowerShell 5.1 compatible.
+# SeaPoint advisory and dashboard update. Windows PowerShell 5.1 compatible.
 # Includes new code and hashes only; no original private source is included.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
@@ -9,8 +9,18 @@ $definitionJson = @'
     "path": "lib/main.dart",
     "backup_name": "main.dart",
     "before_sha256": "687fea30e3bae0b7159fc898d794d13f67ff83c6e865b004ef842f478550eac2",
-    "after_sha256": "58c52c8fb15e60d841a8b3936719a056ff3a63d47f949ceaa7438f5a5e9d3709",
+    "after_sha256": "628a5d9cda63361ddfb6fed137146a24c1a5c021db26b3caa29d65a7ce273d63",
     "patches": [
+      {
+        "start": 39789,
+        "length": 0,
+        "replacement": "  Future<http.Response> _requestOfficialAlerts() async {\n    for (var attempt = 0; attempt < 3; attempt++) {\n      try {\n        final response = await _httpClient\n            .get(Uri.parse('$_backendBaseUrl/alerts'))\n            .timeout(const Duration(seconds: 12));\n        if (!mounted ||\n            !const [202, 502, 504].contains(response.statusCode) ||\n            attempt == 2) {\n          return response;\n        }\n      } on TimeoutException {\n        if (!mounted || attempt == 2) {\n          rethrow;\n        }\n      }\n      await Future<void>.delayed(const Duration(seconds: 2));\n    }\n    throw StateError('Official alert refresh did not finish');\n  }\n\n"
+      },
+      {
+        "start": 40007,
+        "length": 143,
+        "replacement": "      final response = await _requestOfficialAlerts();\n"
+      },
       {
         "start": 71426,
         "length": 0,
@@ -26,14 +36,39 @@ $definitionJson = @'
         "length": 0,
         "replacement": "                      '${weatherStatus.textAt(DateTime.now())}\\n'\n                      '${marineStatus.textAt(DateTime.now())}\\n'\n"
       }
+    ],
+    "alternate_versions": [
+      {
+        "path": "lib/main.dart",
+        "backup_name": "main.dart",
+        "before_sha256": "58c52c8fb15e60d841a8b3936719a056ff3a63d47f949ceaa7438f5a5e9d3709",
+        "after_sha256": "628a5d9cda63361ddfb6fed137146a24c1a5c021db26b3caa29d65a7ce273d63",
+        "patches": [
+          {
+            "start": 39789,
+            "length": 0,
+            "replacement": "  Future<http.Response> _requestOfficialAlerts() async {\n    for (var attempt = 0; attempt < 3; attempt++) {\n      try {\n        final response = await _httpClient\n            .get(Uri.parse('$_backendBaseUrl/alerts'))\n            .timeout(const Duration(seconds: 12));\n        if (!mounted ||\n            !const [202, 502, 504].contains(response.statusCode) ||\n            attempt == 2) {\n          return response;\n        }\n      } on TimeoutException {\n        if (!mounted || attempt == 2) {\n          rethrow;\n        }\n      }\n      await Future<void>.delayed(const Duration(seconds: 2));\n    }\n    throw StateError('Official alert refresh did not finish');\n  }\n\n"
+          },
+          {
+            "start": 40007,
+            "length": 143,
+            "replacement": "      final response = await _requestOfficialAlerts();\n"
+          }
+        ]
+      }
     ]
   },
   {
     "path": "lib/official_alert_feed.dart",
     "backup_name": "official_alert_feed.dart",
     "before_sha256": "3956b7edbe5905053de85a2cb873bf3c7a8ccef8a0a30559d2b45934cef88f91",
-    "after_sha256": "b984de90cc616a63a1f9b3122af88a53b2a09998931c4bf5e51a88dc4868ce60",
+    "after_sha256": "ab07e0a3a823ba903369ef9b73bfaaf52144b01677e904d1a689c1280adda63e",
     "patches": [
+      {
+        "start": 7037,
+        "length": 37,
+        "replacement": "    // A source validity bound is explicit evidence too, even when the alert\n    // product does not publish its own expiry. Keep that original bound.\n    if (expiry != null || freshnessLimit != null) return true;\n"
+      },
       {
         "start": 10289,
         "length": 78,
@@ -50,8 +85,13 @@ $definitionJson = @'
         "path": "lib/official_alert_feed.dart",
         "backup_name": "official_alert_feed.dart",
         "before_sha256": "3e9cac7b4d7edd8a307c2090bdb09d1878cc05203821b837f644b63739ef3405",
-        "after_sha256": "1100001062e5df162365125febe3e16650bc02b6393e3a82f244373ff1261a10",
+        "after_sha256": "55d107cab84db98d49525aa1ca79b8f16420ef7f4966cf885a3b27a685cecb73",
         "patches": [
+          {
+            "start": 7353,
+            "length": 37,
+            "replacement": "    // A source validity bound is explicit evidence too, even when the alert\n    // product does not publish its own expiry. Keep that original bound.\n    if (expiry != null || freshnessLimit != null) return true;\n"
+          },
           {
             "start": 10605,
             "length": 78,
@@ -61,6 +101,32 @@ $definitionJson = @'
             "start": 10981,
             "length": 87,
             "replacement": "      return alerts.isEmpty ? 'Alerts not updated' : names;\n"
+          }
+        ]
+      },
+      {
+        "path": "lib/official_alert_feed.dart",
+        "backup_name": "official_alert_feed.dart",
+        "before_sha256": "b984de90cc616a63a1f9b3122af88a53b2a09998931c4bf5e51a88dc4868ce60",
+        "after_sha256": "ab07e0a3a823ba903369ef9b73bfaaf52144b01677e904d1a689c1280adda63e",
+        "patches": [
+          {
+            "start": 7037,
+            "length": 37,
+            "replacement": "    // A source validity bound is explicit evidence too, even when the alert\n    // product does not publish its own expiry. Keep that original bound.\n    if (expiry != null || freshnessLimit != null) return true;\n"
+          }
+        ]
+      },
+      {
+        "path": "lib/official_alert_feed.dart",
+        "backup_name": "official_alert_feed.dart",
+        "before_sha256": "1100001062e5df162365125febe3e16650bc02b6393e3a82f244373ff1261a10",
+        "after_sha256": "55d107cab84db98d49525aa1ca79b8f16420ef7f4966cf885a3b27a685cecb73",
+        "patches": [
+          {
+            "start": 7353,
+            "length": 37,
+            "replacement": "    // A source validity bound is explicit evidence too, even when the alert\n    // product does not publish its own expiry. Keep that original bound.\n    if (expiry != null || freshnessLimit != null) return true;\n"
           }
         ]
       }
@@ -142,7 +208,7 @@ $projectRoot = (Get-Location).ProviderPath
 if (!(Test-Path -LiteralPath (Join-Path $projectRoot 'pubspec.yaml') -PathType Leaf)) {
     throw 'Run this from the SeaPoint project folder in the Android Studio Terminal. No files changed.'
 }
-Write-Host 'Preparing SeaPoint dashboard cleanup update. Trips and settings are retained.'
+Write-Host 'Preparing SeaPoint advisory and dashboard update. Trips and settings are retained.'
 
 $items = @()
 foreach ($definition in $definitions) {
@@ -184,7 +250,7 @@ foreach ($definition in $definitions) {
     }
 }
 if (@($items | Where-Object { $_.OriginalHash -ne $_.PayloadHash }).Count -eq 0) {
-    Write-Host 'The SeaPoint dashboard cleanup update is already installed. Stop the app and click Run in Android Studio to load it on your phone.'
+    Write-Host 'The SeaPoint advisory and dashboard update is already installed. Stop the app and click Run in Android Studio to load it on your phone.'
 
     return
 }
@@ -245,7 +311,7 @@ try {
     throw "Dashboard cleanup failed; the original files were restored. Backups: $backupDirectory. Original error: $installError"
 }
 
-Write-Host 'SeaPoint dashboard cleanup update installed.'
+Write-Host 'SeaPoint advisory and dashboard update installed.'
 Write-Host ('Backups: ' + $backupDirectory)
 Write-Host 'Run flutter analyze, then run SeaPoint on your connected Android phone.'
 

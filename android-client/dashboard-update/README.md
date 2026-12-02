@@ -1,6 +1,13 @@
 # SeaPoint dashboard and navigation demo update
 
-## Compact dashboard update
+## Advisory retention and compact dashboard update
+
+Known alerts with an explicit Met Office source-validity bound survive an
+overnight cache restore, stopping at that original bound or the alert expiry,
+whichever comes first. Alerts without either bound still use the six-hour
+limit, and a fresh cancellation or complete no-alert report still clears them.
+Transient alert timeouts and gateway failures receive up to two background
+retries, two seconds apart; each request keeps its existing 12-second limit.
 
 After the base update below, run `android-client/dashboard-cleanup-update.ps1`
 from the SeaPoint project folder to remove the Weather/Marine update timestamp
@@ -9,8 +16,8 @@ beside known alert names. Original update times and cache/source status remain
 available in the existing source details. An unknown or unavailable alert check
 does not become “No alerts.” The bulletin's issue line stays in the card.
 
-This two-file patch accepts either reviewed version of the alert helper, with or
-without the optional Met Office CAP link update. It uses the same verified
+This two-file patch accepts the reviewed alert helper with or without the
+optional Met Office CAP link update, before or after the compact dashboard update. It uses the same verified
 backups, rollback, source hashes and repeat-installation checks as the base
 installer, and preserves all other app files. Run `flutter analyze`, then stop
 and run the app again from Android Studio.
