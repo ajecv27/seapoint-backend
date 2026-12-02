@@ -11,6 +11,7 @@ import re
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from weather_synopsis import plain_language_synopsis
 
 SOURCE = 'https://www.antiguamet.com/Daily_FCast.html'
 LOCAL = timezone(timedelta(hours=-4))
@@ -103,7 +104,9 @@ def parse_bulletin(body):
     notice = next((sentence.strip() for sentence in re.split(r'(?<=[.!?])\s+', seas)
                    if re.search(r'\bsmall\s+craft\b', sentence, re.I)), '')
     return {'issued_at': iso(issued_at), 'valid_until': iso(valid_until),
-            'synopsis': synopsis, 'high_c': temperature('High'), 'low_c': temperature('Low'),
+            'synopsis': plain_language_synopsis(synopsis), 'source_synopsis': synopsis,
+            'synopsis_style': 'plain_language',
+            'high_c': temperature('High'), 'low_c': temperature('Low'),
             'weather_today': sections.get('weather today', ''),
             'weather_tonight': sections.get('weather tonight', ''),
             'weather_tomorrow': sections.get('weather tomorrow', ''),
