@@ -23,6 +23,16 @@ foreach ($definition in $definitions) {
         @{start=$before.IndexOf('OMEGA');length=6;replacement=''},
         @{start=$before.Length;length=0;replacement="added`n"}
     )
+    if ($null -ne $definition.PSObject.Properties['alternate_versions']) {
+        foreach ($version in @($definition.alternate_versions)) {
+            $version.before_sha256 = $definition.before_sha256
+            $version.after_sha256 = $definition.after_sha256
+            $version.patches = $definition.patches
+        }
+        # Exercise the alternate reviewed source version on initial install;
+        # the common result hash also covers repeat installation.
+        $definition.before_sha256 = ('0' * 64)
+    }
     # Include CRLF and a BOM in the source fixture. Offset guards use normalized
     # UTF-8 hashes and .NET UTF-16 offsets, including a supplementary character.
     $fixtures[$definition.path] = [byte[]](@(0xEF,0xBB,0xBF) + $utf8.GetBytes($before.Replace("`n", "`r`n")))

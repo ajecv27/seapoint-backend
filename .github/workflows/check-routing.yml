@@ -24,6 +24,7 @@ on:
       - 'android-client/dashboard-update/**'
       - 'android-client/dashboard-demo-update.ps1'
       - 'android-client/official-alerts-update.ps1'
+      - 'android-client/dashboard-cleanup-update.ps1'
       - 'requirements*.txt'
       - 'tests/test*py'
       - 'tests/routing_fixture_worker.py'
@@ -62,6 +63,7 @@ on:
       - 'android-client/dashboard-update/**'
       - 'android-client/dashboard-demo-update.ps1'
       - 'android-client/official-alerts-update.ps1'
+      - 'android-client/dashboard-cleanup-update.ps1'
       - 'requirements*.txt'
       - 'android-client/online-routing**'
       - 'android-client/online-routing/**'
@@ -109,6 +111,7 @@ jobs:
           ./android-client/navigation-guidance/installer-smoke.ps1
           ./android-client/dashboard-update/installer-smoke.ps1
           ./android-client/dashboard-update/installer-smoke.ps1 -UpdateFile ../official-alerts-update.ps1
+          ./android-client/dashboard-update/installer-smoke.ps1 -UpdateFile ../dashboard-cleanup-update.ps1
       - name: PowerShell 7 installation
         shell: pwsh
         run: |
@@ -117,6 +120,7 @@ jobs:
           ./android-client/navigation-guidance/installer-smoke.ps1
           ./android-client/dashboard-update/installer-smoke.ps1
           ./android-client/dashboard-update/installer-smoke.ps1 -UpdateFile ../official-alerts-update.ps1
+          ./android-client/dashboard-update/installer-smoke.ps1 -UpdateFile ../dashboard-cleanup-update.ps1
   radar-publication-guard:
     runs-on: ubuntu-latest
     timeout-minutes: 5
