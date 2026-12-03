@@ -54,7 +54,7 @@ button,input{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:tran
 <button id="info-toggle" class="round" aria-label="Map information and credits" aria-controls="source-panel" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></button>
 <section id="source-panel" hidden aria-labelledby="source-title"><button id="source-close" aria-label="Close map details">×</button><h2 id="source-title">Map information &amp; credits</h2><div id="availability" role="status">Checking weather data…</div>
 <p><a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a> supplies recent observed radar. Coverage varies.</p>
-<p><a href="https://www.data.gouv.fr/datasets/paquets-arome-outre-mer-antilles-resolution-0-025deg" target="_blank" rel="noopener">Météo-France AROME Antilles</a> supplies the regional forecast on a 2.5 km grid. It shows mean rain rate over each preceding forecast hour. Source: Météo-France, Etalab Open Licence 2.0.</p><p><a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank" rel="noopener">NOAA GFS</a> supplies worldwide rain in the published map, the final hours of the rolling 48-hour outlook, and the fallback outside the finer regional data. Its grid is approximately 28 km and shows instantaneous precipitation rate in water-equivalent mm/h; colder regions can include frozen precipitation. Model changes use actual frames, without morphing one model into another. Motion interpolation adds no forecast resolution.</p>
+<p><a href="https://www.data.gouv.fr/datasets/paquets-arome-outre-mer-antilles-resolution-0-025deg" target="_blank" rel="noopener">Météo-France AROME Antilles</a> supplies the regional forecast on a 2.5 km grid. It shows mean rain rate over each preceding forecast hour. Source: Météo-France, Etalab Open Licence 2.0.</p><p><a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank" rel="noopener">NOAA GFS</a> supplies worldwide rain in the published map, the final hours of the rolling 48-hour outlook, and the fallback outside the finer regional data. Its grid is approximately 28 km and shows instantaneous precipitation rate in water-equivalent mm/h; colder regions can include frozen precipitation. Model changes fade between their real images; cell movement is inferred only within one model run. Motion interpolation adds no forecast resolution.</p>
 <p id="coverage-details">Forecast coverage: eastern Caribbean, 10–23°N and 68–55°W. Forecast rain rates use mm/h. The timeline moves from observed radar into model forecasts; the label and legend identify each source.</p><p id="model-run"></p><p id="basemap-status">Loading map…</p><p>Map data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>. Map service: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>. Terrain shading: Esri, USGS, NOAA.</p>
 </section>
 <footer id="player" aria-label="Animation controls"><div class="player-row">
@@ -365,9 +365,11 @@ function render(){
   $('notice').textContent=waitingViews.some(layer=>layer.viewFailed())?'Weather tiles unavailable. Retrying…':'Loading forecast for this map area…';
   return false;
  }
- // Original timestamps show the actual image. Verified patterns move;
- // weak matches grow/dissipate continuously rather than jumping at halfway.
- const canInterpolate=a!==b && gap>0 && gap<=(kind==='observed'?900:5400) && (kind!=='forecast'||sameForecastSource(a,b)) && blend>0 && blend<1;
+ // Every valid adjacent pair can fade between its actual images. Only images
+ // from the same model/run/view can define a rain cell's inferred movement.
+ // Combining those decisions caused a hard cut halfway through model changes.
+ const canTransition=a!==b && gap>0 && gap<=(kind==='observed'?900:5400) && blend>0 && blend<1;
+ const canInterpolate=canTransition && (kind!=='forecast'||sameForecastSource(a,b));
  const motionRendered=canInterpolate&&renderMotionPair(a,b,first,second,blend);
  if(motionBuffered){
   // Keep both the GPU pixels and source-layer opacities untouched. The clock
@@ -379,9 +381,12 @@ function render(){
  if(!motionRendered){
   hideRainMotion();
   if(first===second){first.setOpacity(.78);}
-  else if(canInterpolate){
+  else if(canTransition){
    // A smooth, opacity-corrected image transition remains usable without GPU
    // motion or readable pixels; no unverified path is assigned to a rain cell.
+   // Downloads prioritize the forecast endpoint, so creation order need not
+   // match time order. Keep the upper layer used by this blend on top.
+   const top=second.getElement?.()||second.getContainer?.();if(top)L.DomUtil.toFront(top);
    const upper=.78*blend;first.setOpacity(.78*(1-blend)/(1-upper));second.setOpacity(upper);
    motionStatus='blending';
   }else{const actual=blend<.5?first:second;first.setOpacity(actual===first ? .78 : 0);second.setOpacity(actual===second ? .78 : 0);}
