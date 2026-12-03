@@ -12,7 +12,14 @@ if ($errors.Count) { throw ($errors | Out-String) }
 $originalJson = $definitionJson
 $fixtures = @{}
 foreach ($definition in $definitions) {
-    if ($null -ne $definition.PSObject.Properties['content']) { continue }
+    if ($null -ne $definition.PSObject.Properties['content']) {
+        if ($null -ne $definition.PSObject.Properties['previous_sha256']) {
+            $previousHelper = "// previous reviewed public helper`n"
+            $definition.previous_sha256 = @((Get-SeaPointHash ($utf8.GetBytes($previousHelper))))
+            $fixtures[$definition.path] = $utf8.GetBytes($previousHelper)
+        }
+        continue
+    }
     $unicode = [char]::ConvertFromUtf32(0x1F6A2)
     $before = "// synthetic fixture $unicode`nALPHA`nmiddle`nOMEGA`nend`n"
     $after = "// synthetic fixture $unicode`nALPHA-LONG`nmiddle`nend`nadded`n"

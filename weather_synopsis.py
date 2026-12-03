@@ -15,6 +15,12 @@ def _capital(text):
 
 
 def _chance_sentence(sentence):
+    clouds = re.fullmatch(
+        r'Low[- ]level cloud patches and pockets of moisture will continue to support '
+        r'(?P<event>(?:(?:brief|passing|scattered|isolated|heavy|light)\s+)*'
+        r'(?:showers|rain|thunderstorms))(?P<place>\s+across\s+[^.!?]+)[.!?]?', sentence, re.I)
+    if clouds:
+        return f"{_capital(clouds['event'])} will continue{clouds['place']}."
     # A common bulletin explains possible showers via generic moist-air motion.
     # Rephrase that whole explanation; retain the source's likelihood and wind
     # strength rather than leaving a string of individually replaced jargon.

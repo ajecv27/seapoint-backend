@@ -32,7 +32,7 @@ void main() {
       requests.add(request.url);
       return http.Response(jsonEncode(snapshot(now)), 200);
     });
-    final client = OfficialDashboardClient(httpClient, clock: () => now);
+    final client = OfficialDashboardClient(httpClient, clock: () => now, checkMetOffice: false);
     final results = await Future.wait([client.weather('AG'), client.alerts('AG')]);
     expect(results.length, 2);
     expect(requests.length, 1);
@@ -47,7 +47,7 @@ void main() {
     final httpClient = MockClient((request) async => unchanged
         ? http.Response('', 304)
         : http.Response(jsonEncode(body), 200, headers: {'etag': 'issue'}));
-    final client = OfficialDashboardClient(httpClient, clock: () => now);
+    final client = OfficialDashboardClient(httpClient, clock: () => now, checkMetOffice: false);
     final first = await client.weather('AG');
     now = now.add(const Duration(minutes: 1)); unchanged = true;
     final same = await client.weather('AG');
@@ -67,7 +67,7 @@ void main() {
     final body = snapshot(now, age: const Duration(minutes: 20));
     final httpClient = MockClient((request) async => request.url.host == 'raw.githubusercontent.com'
         ? http.Response(jsonEncode(body), 200) : http.Response('{}', 503));
-    final client = OfficialDashboardClient(httpClient, clock: () => now);
+    final client = OfficialDashboardClient(httpClient, clock: () => now, checkMetOffice: false);
     var displayedBeforeFallback = false;
     final weather = await client.weather('AG', onSaved: (_) => displayedBeforeFallback = true);
     final response = await client.alerts('AG');
@@ -90,7 +90,7 @@ void main() {
     var calls = 0;
     final client = OfficialDashboardClient(MockClient((request) async {
       calls++; return http.Response(jsonEncode(snapshot(now)), 200);
-    }), clock: () => now);
+    }), clock: () => now, checkMetOffice: false);
     await expectLater(client.weather('BB'), throwsFormatException);
     expect(calls, 0);
   });
@@ -100,7 +100,7 @@ void main() {
     final body = snapshot(now);
     body['weather']['forecast']['valid_until'] = now.add(const Duration(seconds: 5)).toIso8601String();
     final client = OfficialDashboardClient(MockClient((request) async => request.url.host == 'raw.githubusercontent.com'
-        ? http.Response(jsonEncode(body), 200) : http.Response('{}', 503)), clock: () => now);
+        ? http.Response(jsonEncode(body), 200) : http.Response('{}', 503)), clock: () => now, checkMetOffice: false);
     await client.weather('AG');
     now = now.add(const Duration(seconds: 6));
     await expectLater(client.weather('AG'), throwsFormatException);

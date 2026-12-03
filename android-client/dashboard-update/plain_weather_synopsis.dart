@@ -13,6 +13,14 @@ String plainWeatherSynopsis(String source) {
     r'(?<time>\s+(?:today|tonight|tomorrow|this morning|this afternoon|this evening))?[.!?]?$',
     caseSensitive: false);
   final sentences = text.split(RegExp(r'(?<=[.!?])\s+')).map((sentence) {
+    final clouds = RegExp(r'^Low[- ]level cloud patches and pockets of moisture '
+        r'will continue to support ((?:(?:brief|passing|scattered|isolated|heavy|light)\s+)*'
+        r'(?:showers|rain|thunderstorms))(\s+across\s+[^.!?]+)[.!?]?$',
+        caseSensitive: false).firstMatch(sentence);
+    if (clouds != null) {
+      final event = clouds[1]!;
+      return '${event[0].toUpperCase()}${event.substring(1)} will continue${clouds[2]}.';
+    }
     final match = generic.firstMatch(sentence);
     if (match == null) return sentence;
     final event = match.namedGroup('event')!.toLowerCase().replaceAll('shower activity', 'showers');

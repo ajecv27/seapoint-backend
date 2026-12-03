@@ -15,10 +15,12 @@ shutil.copyfile(SOURCE / 'navigation_demo_test.dart', DESTINATION / 'test/naviga
 shutil.copyfile(ROOT / 'android-client/dashboard-style/uv_banner_colors.dart', DESTINATION / 'lib/uv_banner_colors.dart')
 shutil.copyfile(ROOT / 'android-client/dashboard-style/uv_banner_colors_test.dart', DESTINATION / 'test/uv_banner_colors_test.dart')
 for name in ('official_weather_feed.dart', 'weather_freshness.dart',
-             'official_dashboard_client.dart', 'plain_weather_synopsis.dart'):
+             'official_dashboard_client.dart', 'plain_weather_synopsis.dart',
+             'official_bulletin_source.dart'):
     shutil.copyfile(ROOT / 'android-client/dashboard-update' / name, DESTINATION / 'lib' / name)
 shutil.copyfile(ROOT / 'android-client/dashboard-update/weather_feed_test.dart', DESTINATION / 'test/weather_feed_test.dart')
 shutil.copyfile(ROOT / 'android-client/dashboard-update/official_dashboard_client_test.dart', DESTINATION / 'test/official_dashboard_client_test.dart')
+shutil.copyfile(ROOT / 'android-client/dashboard-update/official_bulletin_source_test.dart', DESTINATION / 'test/official_bulletin_source_test.dart')
 shutil.copyfile(SOURCE / 'validation_pubspec.yaml', DESTINATION / 'pubspec.yaml')
 shutil.copyfile(SOURCE / 'validation_analysis_options.yaml', DESTINATION / 'analysis_options.yaml')
 if (SOURCE / 'validation_pubspec.lock').exists():
