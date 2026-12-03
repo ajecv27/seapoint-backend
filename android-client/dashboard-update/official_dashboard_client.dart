@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'official_weather_feed.dart';
+import 'official_bulletin_source.dart';
 
 const officialCountryNames = {'AG': 'Antigua and Barbuda'};
 
@@ -84,20 +85,88 @@ class PublishedOfficialDashboard {
 /// Weather and alerts share one small country snapshot request. A slow alert
 /// source never blocks the separate weather response or dashboard rendering.
 class OfficialDashboardClient {
-  OfficialDashboardClient(this.client, {DateTime Function()? clock})
-      : clock = clock ?? DateTime.now;
+  OfficialDashboardClient(this.client, {DateTime Function()? clock,
+      this.checkMetOffice = true, Future<void> Function(Duration)? pause})
+      : clock = clock ?? DateTime.now,
+        pause = pause ?? Future<void>.delayed;
   final http.Client client;
   final DateTime Function() clock;
+  final bool checkMetOffice;
+  final Future<void> Function(Duration) pause;
+  final _directPending = <String, Future<OfficialWeatherReport?>>{};
+  final _directRecent = <String, OfficialWeatherReport?>{};
+  final _directRequested = <String, DateTime>{};
   final _pending = <String, Future<PublishedOfficialDashboard?>>{};
   final _recent = <String, PublishedOfficialDashboard?>{};
   final _requested = <String, DateTime>{};
   final _etags = <String, String>{};
   final _bodies = <String, Map<String, dynamic>>{};
 
+  void requestFresh(String country) {
+    _country(country);
+    _directRequested.remove(country);
+    _requested.remove(country);
+  }
+
   void _country(String code) {
     if (!officialCountryNames.containsKey(code)) {
       throw const FormatException('No official provider for selected country');
     }
+  }
+
+  Future<OfficialWeatherReport?> _direct(String country) {
+    _country(country);
+    if (!checkMetOffice) return Future.value(null);
+    final pending = _directPending[country];
+    if (pending != null) return pending;
+    final last = _directRequested[country], old = _directRecent[country];
+    if (last != null && clock().difference(last) < const Duration(seconds: 20)) {
+      return Future.value(old?.isValidAt(clock()) == true ? old : null);
+    }
+    final task = _readDirect(country);
+    _directPending[country] = task;
+    task.whenComplete(() => _directPending.remove(country));
+    return task;
+  }
+
+  Future<OfficialWeatherReport?> _readDirect(String country) async {
+    try {
+      final uri = Uri.parse(metOfficeBulletinUrl).replace(queryParameters: {
+        'seapoint_check': '${clock().toUtc().millisecondsSinceEpoch}',
+      });
+      final response = await client.get(uri, headers: {'Cache-Control': 'no-cache'})
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) throw StateError('Official source unavailable');
+      final value = parseMetOfficeBulletin(utf8.decode(response.bodyBytes, allowMalformed: true), clock());
+      final old = _directRecent[country];
+      if (old != null && old.isValidAt(clock()) && value.issuedAt.isBefore(old.issuedAt)) return old;
+      _directRecent[country] = value;
+      return value;
+    } catch (_) {
+      return null;
+    } finally {
+      _directRequested[country] = clock();
+    }
+  }
+
+  Future<http.Response> _server(String path) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final response = await client.get(Uri.parse(
+            'https://seapoint-backend.onrender.com/$path'))
+            .timeout(const Duration(seconds: 12));
+        if (const [202, 502, 504].contains(response.statusCode)) {
+          throw TimeoutException('Official service is starting');
+        }
+        return response;
+      } on TimeoutException {
+        if (attempt == 2) rethrow;
+      } on http.ClientException {
+        if (attempt == 2) rethrow;
+      }
+      await pause(const Duration(seconds: 2));
+    }
+    throw StateError('Official service did not finish');
   }
 
   Future<PublishedOfficialDashboard?> _snapshot(String country) {
@@ -156,23 +225,24 @@ class OfficialDashboardClient {
 
   Future<OfficialWeatherReport> weather(String country,
       {void Function(OfficialWeatherReport)? onSaved}) async {
+    final direct = await _direct(country);
+    if (direct != null) return direct;
     final snapshot = await _snapshot(country);
     if (snapshot != null && snapshot.isFreshAt(clock())) return snapshot.weather;
     if (snapshot != null) onSaved?.call(snapshot.savedWeather());
     try {
       for (var attempt = 0; attempt < 5; attempt++) {
-        final response = await client.get(Uri.parse(
-            'https://seapoint-backend.onrender.com/official-weather'))
-            .timeout(const Duration(seconds: 12));
-        if (response.statusCode == 202 && attempt < 4) {
-          await Future<void>.delayed(const Duration(seconds: 2));
+        final response = await _server('official-weather');
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        if (data['updating'] == true && attempt < 4) {
+          await pause(const Duration(seconds: 2));
           continue;
         }
         if (response.statusCode != 200 && response.statusCode != 503) {
           throw StateError('Official weather HTTP ${response.statusCode}');
         }
         final report = OfficialWeatherReport.fromJson(
-            jsonDecode(response.body) as Map<String, dynamic>);
+            data);
         if (!report.isValidAt(clock())) throw const FormatException('Official weather expired');
         return report;
       }
@@ -190,24 +260,28 @@ class OfficialDashboardClient {
 
   Future<http.Response> alerts(String country,
       {void Function(http.Response)? onSaved}) async {
+    final direct = await _direct(country);
+    http.Response withNational(http.Response response) => direct == null ? response : http.Response(
+        jsonEncode(mergeNationalMarineAlerts(direct, jsonDecode(response.body) as Map<String, dynamic>)),
+        200, headers: {'content-type': 'application/json'});
+    http.Response nationalOnly() => http.Response(jsonEncode(mergeNationalMarineAlerts(direct!, {})),
+        200, headers: {'content-type': 'application/json'});
+    if (direct != null) onSaved?.call(nationalOnly());
     final snapshot = await _snapshot(country);
-    if (snapshot != null && snapshot.isFreshAt(clock())) return _alertResponse(snapshot);
-    if (snapshot != null) onSaved?.call(_alertResponse(snapshot, saved: true));
+    if (snapshot != null && snapshot.isFreshAt(clock())) return withNational(_alertResponse(snapshot));
+    if (snapshot != null) onSaved?.call(withNational(_alertResponse(snapshot, saved: true)));
     try {
-      final response = await client.get(Uri.parse(
-          'https://seapoint-backend.onrender.com/alerts'))
-          .timeout(const Duration(seconds: 12));
-      if (const [202, 502, 504].contains(response.statusCode)) {
-        throw TimeoutException('Official alert server is preparing its response');
-      }
+      final response = await _server('alerts');
       final data = jsonDecode(response.body);
       if (!const [200, 503].contains(response.statusCode) || data is! Map ||
-          data['alerts'] is! List || !const ['ready', 'partial', 'unavailable'].contains(data['status'])) {
+          data['alerts'] is! List || data['checked'] is! Map || (data['checked'] as Map).isEmpty ||
+          !const ['ready', 'partial', 'unavailable'].contains(data['status'])) {
         throw const FormatException('Official alert coverage is unavailable');
       }
-      return response;
+      return withNational(response);
     } catch (_) {
-      if (snapshot != null) return _alertResponse(snapshot, saved: true);
+      if (snapshot != null) return withNational(_alertResponse(snapshot, saved: true));
+      if (direct != null) return nationalOnly();
       rethrow;
     }
   }

@@ -14,6 +14,16 @@ PLAIN = ('Showers are more likely across the Leeward Islands tonight. '
 
 
 class PlainSynopsisTests(unittest.TestCase):
+    def test_cloud_and_moisture_explanation_preserves_places_and_later_hazards(self):
+        source = ('Low level cloud patches and pockets of moisture will continue to support '
+                  'brief passing showers across the Leeward Islands and British Virgin Islands.')
+        expected = ('Brief passing showers will continue across the Leeward Islands '
+                    'and British Virgin Islands.')
+        self.assertEqual(simplify(source), expected)
+        self.assertEqual(simplify(source + ' Heavy rain may cause flooding in Barbuda tonight.'),
+                         expected + ' Heavy rain may cause flooding in Barbuda tonight.')
+        self.assertIn('If', simplify('If ' + source[0].lower() + source[1:]))
+
     def test_new_moisture_pocket_wording_remains_plain_as_bulletins_change(self):
         source = ('Available low-level moisture pockets moving across the region on '
                   'the prevailing moderate winds could trigger shower activity.')

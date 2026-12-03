@@ -43,12 +43,20 @@ metadata, the exact source synopsis, and all original issue/check/expiry bounds
 are retained. A fresh, current national bulletin is required before publishing;
 the collector captures that same bulletin for marine-alert reconciliation.
 
-The Android dashboard reads this small public snapshot first, sharing one
-conditional request between weather and alerts. It polls each minute while open
-and checks again on resume. When a snapshot is old or unavailable, its original
-source validity remains authoritative and the live backend is a fallback. A
-stale absence check cannot establish an all-clear. Current providers cover
+The Android dashboard checks the Met Office national forecast page directly on
+opening/resume and every minute while open, sharing that read between weather
+and alerts. It validates the country heading, original issue/expiry, temperatures
+and complete synopsis. A missed publishing schedule does not block a successful
+direct check. The static snapshot and live backend are fallbacks, with bounded
+automatic retries while a server wakes up. A new forced refresh during an active
+request is queued. A fresh national marine declaration supplements other alert
+sources immediately; its absence alone cannot establish a complete all-clear.
+Original source clocks and warning bounds are preserved. Current providers cover
 Antigua and Barbuda only; unsupported countries do not receive Antigua data.
+
+The compact dashboard omits Weather/Marine update rows, saved prefixes and
+bulletin timing/cache footer tags. Original source details remain in its tooltip,
+and expired synopsis text is not displayed as a current forecast.
 
 `GET /official-weather` exposes the current Antigua Met Office national forecast
 with its original `issued_at` and `valid_until`, separate retrieval/check times,

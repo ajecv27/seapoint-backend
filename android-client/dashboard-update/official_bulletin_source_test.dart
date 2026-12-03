@@ -1,0 +1,116 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:seapoint_demo/official_bulletin_source.dart';
+import 'package:seapoint_demo/official_dashboard_client.dart';
+import 'official_dashboard_client_test.dart' as published;
+
+String metBulletin(DateTime now, {DateTime? issued, DateTime? valid,
+    String synopsis = 'Low level cloud patches and pockets of moisture will continue to support brief passing showers across the Leeward Islands and British Virgin Islands.',
+    String marine = 'The small craft advisory remains in effect.'}) {
+  final stamp = (issued ?? now.subtract(const Duration(hours: 1))).toUtc().subtract(const Duration(hours: 4));
+  final limit = (valid ?? now.add(const Duration(hours: 12))).toUtc().subtract(const Duration(hours: 4));
+  String time(DateTime t) => '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour >= 12 ? 'PM' : 'AM'}';
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return '<html><body>Antigua &amp; Barbuda National Forecast<br>'
+      'Valid up to ${time(limit)} tomorrow ${limit.day}th ${months[limit.month - 1]} ${limit.year}.'
+      '<table><tr><td>High</td><td>31<sup>o</sup>C</td></tr>'
+      '<tr><td>Low</td><td>24&deg;C</td></tr></table>'
+      '<p>Synopsis: $synopsis</p><p>Weather today: Partly cloudy with a 60 percent chance of showers.</p>'
+      '<p>Weather tonight: Brief showers.</p><p>Winds: East at 12 to 18 mph.</p>'
+      '<p>Seas: 1.5 to 2.1 metres. $marine</p><p>Rainfall to date this month: 2.1 mm.</p>'
+      '<p>Forecast issued at ${time(stamp)},BOT on ${stamp.day}/${stamp.month}/${stamp.year}</p>'
+      '</body><script>Forecast issued at 1 am UTC on 1/1/2000</script></html>';
+}
+
+void main() {
+  final now = DateTime.utc(2026, 12, 3, 13);
+  test('direct source preserves actual clocks, temperatures and the complete marine notice', () {
+    final report = parseMetOfficeBulletin(metBulletin(now), now);
+    expect(report.issuedAt, now.subtract(const Duration(hours: 1)));
+    expect(report.validUntil, now.add(const Duration(hours: 12)));
+    expect(report.highC, 31); expect(report.lowC, 24);
+    expect(report.marineNotice, 'The small craft advisory remains in effect.');
+    expect(report.synopsis, 'Brief passing showers will continue across the Leeward Islands and British Virgin Islands.');
+    expect(report.forecast['source_synopsis'], startsWith('Low level cloud patches'));
+    expect(report.checkedAt, now); expect(report.serverSaved, isFalse);
+  });
+  test('expired, future, wrong-country and invalid date source pages cannot appear current', () {
+    for (final html in [metBulletin(now, valid: now),
+      metBulletin(now, issued: now.add(const Duration(minutes: 1))),
+      metBulletin(now).replaceAll('Antigua &amp; Barbuda', 'Another Country'),
+      metBulletin(now).replaceAll('3/12/2026', '32/12/2026'),
+      '<script>${metBulletin(now)}</script>']) {
+      expect(() => parseMetOfficeBulletin(html, now), throwsFormatException);
+    }
+  });
+  test('one direct read supplies current weather and an advisory before a sleeping server responds', () async {
+    var sourceReads = 0; var shown = false;
+    final backend = Completer<http.Response>();
+    final client = OfficialDashboardClient(MockClient((request) async {
+      if (request.url.host == 'www.antiguamet.com') {sourceReads++; return http.Response(metBulletin(now), 200);}
+      if (request.url.host == 'raw.githubusercontent.com') return http.Response('{}', 503);
+      return backend.future;
+    }), clock: () => now);
+    final weather = client.weather('AG');
+    final alerts = client.alerts('AG', onSaved: (response) {
+      final data = jsonDecode(response.body);
+      expect(data['alerts'], ['Small Craft Advisory']); expect(data['status'], 'partial'); shown = true;
+    });
+    expect((await weather).highC, 31);
+    await Future<void>.delayed(Duration.zero);
+    expect(shown, isTrue); expect(sourceReads, 1);
+    backend.complete(http.Response(jsonEncode({'status': 'ready', 'alerts': ['Hurricane Warning'],
+      'checked': {'cap:feed': {'state': 'active', 'alerts': ['Hurricane Warning'],
+        'checked_at': now.toIso8601String()}},
+      'alert_sources': {'Hurricane Warning': 'cap:feed'}}), 200));
+    expect((jsonDecode((await alerts).body)['alerts'] as List).toSet(), {'Hurricane Warning', 'Small Craft Advisory'});
+  });
+  test('a national bulletin without an advisory alone never becomes a complete all-clear', () {
+    final report = parseMetOfficeBulletin(metBulletin(now, marine: 'Seas are slight.'), now);
+    final result = mergeNationalMarineAlerts(report, {});
+    expect(result['alerts'], isEmpty); expect(result['status'], 'partial');
+  });
+  test('negative and cancelled marine declarations cannot create active advisories', () {
+    for (final notice in ['No small craft advisory is active.',
+      'A small craft advisory is not in effect.', 'The small craft advisory has been cancelled.']) {
+      final report = parseMetOfficeBulletin(metBulletin(now, marine: notice), now);
+      final result = mergeNationalMarineAlerts(report, {'status': 'ready', 'alerts': []});
+      expect(result['alerts'], isEmpty); expect(result['status'], 'partial');
+    }
+  });
+  test('a new national declaration clears only that source and keeps independent warnings', () {
+    final report = parseMetOfficeBulletin(metBulletin(now, marine: 'Seas are slight.'), now);
+    final full = published.snapshot(now)['alerts'] as Map<String, dynamic>;
+    full['alert_sources'] = {'Small Craft Advisory': 'bulletin:marine', 'Hurricane Warning': 'cap:feed'};
+    full['alerts'].add('Hurricane Warning');
+    final result = mergeNationalMarineAlerts(report, full);
+    expect(result['alerts'], ['Hurricane Warning']);
+    expect(result['checked']['bulletin:marine']['state'], 'inactive');
+  });
+  test('timeouts and pending responses retry automatically within the same opening request', () async {
+    var requests = 0;
+    final data = published.snapshot(now)['weather'];
+    final client = OfficialDashboardClient(MockClient((request) async {
+      if (request.url.path != '/official-weather') return http.Response('{}', 503);
+      requests++;
+      if (requests == 1) throw TimeoutException('server waking');
+      if (requests == 2) return http.Response('{}', 202);
+      return http.Response(jsonEncode(data), 200);
+    }), clock: () => now, checkMetOffice: false, pause: (_) async {});
+    expect((await client.weather('AG')).highC, 32); expect(requests, 3);
+  });
+  test('resume and manual refresh bypass the short memo without changing source clocks', () async {
+    var reads = 0; var issue = now.subtract(const Duration(hours: 1));
+    final client = OfficialDashboardClient(MockClient((_) async {
+      reads++; return http.Response(metBulletin(now, issued: issue), 200);
+    }), clock: () => now);
+    final original = await client.weather('AG');
+    issue = now;
+    expect((await client.weather('AG')).issuedAt, original.issuedAt);
+    client.requestFresh('AG');
+    expect((await client.weather('AG')).issuedAt, now); expect(reads, 2);
+  });
+}
