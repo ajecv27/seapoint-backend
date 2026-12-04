@@ -32,6 +32,20 @@ The December 4 moisture/wind discussion is shortened to a complete sentence abou
 more likely, frequent showers, retaining its location, 24-hour period and wind
 strength. The original synopsis and the advisory's coastal scope remain intact.
 
+## Automatic source recovery
+
+The phone retries a temporary Met Office timeout or gateway error within the same
+opening check, sharing those attempts between weather and national marine alerts.
+Retries stop after three attempts; retained reports keep their original source
+clocks and expiry. An older response cannot replace a known newer issue.
+
+The running backend checks the bulletin every minute without waiting for an app
+request or a GitHub schedule. Both weather and alert caches use one-minute checks.
+Source requests bypass shared caches and retry temporary transport errors three
+times. The snapshot publisher waits for those bounded retries before deciding
+whether publication is possible. Its five-minute GitHub schedule remains a backup;
+GitHub scheduling is best effort and is not the phone's source of truth.
+
 ## Install
 
 Run the pinned `android-client/dashboard-cleanup-update.ps1` from the reviewed

@@ -9,7 +9,8 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 import re
 import threading
-from urllib.error import HTTPError
+import time
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from weather_synopsis import plain_language_synopsis
 
@@ -122,25 +123,34 @@ class SourceResponse:
 
 
 def fetch_bulletin(etag=None, last_modified=None):
-    headers = {'User-Agent': 'SeaPoint-OfficialWeather/1.0'}
+    headers = {'User-Agent': 'SeaPoint-OfficialWeather/1.0',
+               'Cache-Control': 'no-cache', 'Pragma': 'no-cache'}
     if etag:
         headers['If-None-Match'] = etag
     if last_modified:
         headers['If-Modified-Since'] = last_modified
-    try:
-        with urlopen(Request(SOURCE, headers=headers), timeout=8) as response:
-            body = response.read(512 * 1024 + 1)
-            if len(body) > 512 * 1024:
-                raise ValueError('Official forecast exceeds size limit')
-            return SourceResponse(body, response.headers.get('ETag'), response.headers.get('Last-Modified'))
-    except HTTPError as error:
-        if error.code == 304:
-            return SourceResponse(not_modified=True)
-        raise
+    for attempt in range(3):
+        try:
+            # Revalidate the actual page rather than a shared proxy's cached URL.
+            url = SOURCE + '?seapoint_check=' + str(time.time_ns())
+            with urlopen(Request(url, headers=headers), timeout=8) as response:
+                body = response.read(512 * 1024 + 1)
+                if len(body) > 512 * 1024:
+                    raise ValueError('Official forecast exceeds size limit')
+                return SourceResponse(body, response.headers.get('ETag'), response.headers.get('Last-Modified'))
+        except HTTPError as error:
+            if error.code == 304:
+                return SourceResponse(not_modified=True)
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
+                raise
+        except (URLError, OSError):
+            if attempt == 2:
+                raise
+        time.sleep(attempt + 1)
 
 
 class OfficialWeatherService:
-    def __init__(self, fetcher=None, clock=None, cache_seconds=300, retry_seconds=60):
+    def __init__(self, fetcher=None, clock=None, cache_seconds=60, retry_seconds=15):
         self.fetcher = fetcher or fetch_bulletin
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.cache_seconds, self.retry_seconds = cache_seconds, retry_seconds
@@ -151,6 +161,28 @@ class OfficialWeatherService:
         self._error = False
         self._updating = False
         self._done.set()
+        self._poll_stop = threading.Event()
+        self._poller = None
+
+    def start_polling(self, interval_seconds=15):
+        """Check while the server is running, independent of app/GitHub reads."""
+        with self._lock:
+            if self._poller is not None and self._poller.is_alive():
+                return
+            self._poll_stop.clear()
+            def poll():
+                while not self._poll_stop.is_set():
+                    self.snapshot()
+                    self._poll_stop.wait(interval_seconds)
+            self._poller = threading.Thread(target=poll,
+                name='seapoint-bulletin-poll', daemon=True)
+            self._poller.start()
+
+    def close(self):
+        self._poll_stop.set()
+        poller = self._poller
+        if poller is not None:
+            poller.join(timeout=2)
 
     def _start_locked(self, now):
         if self._updating or self._next_check is not None and now < self._next_check:
@@ -174,6 +206,8 @@ class OfficialWeatherService:
             if issued > now or expires <= now:
                 raise ValueError('Official forecast is outside its validity window')
             with self._lock:
+                if self._forecast and issued < datetime.fromisoformat(self._forecast['issued_at']):
+                    raise ValueError('Official bulletin issue moved backwards')
                 self._forecast, self._raw = parsed, body
                 if not response.not_modified:
                     self._fetched_at = now
@@ -200,6 +234,8 @@ class OfficialWeatherService:
             stale = bool(self._error or cache_age is not None and cache_age >= self.cache_seconds)
             state = 'stale' if current and stale else 'ready' if current else 'loading' if self._updating and not forecast else 'unavailable'
             return {'service_version': 'official-weather-v1', 'status': state,
+                    'automatic_refresh': self._poller is not None and self._poller.is_alive(),
+                    'refresh_interval_s': self.cache_seconds,
                     'source_url': SOURCE, 'forecast': forecast, 'is_current': current,
                     'updating': self._updating, 'stale': stale,
                     'fetched_at': iso(self._fetched_at) if self._fetched_at else None,

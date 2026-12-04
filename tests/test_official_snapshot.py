@@ -41,7 +41,10 @@ class SnapshotTests(unittest.TestCase):
     def test_collect_uses_one_captured_bulletin_for_weather_and_marine_alerts(self):
         weather, alerts = self.payloads()
         class Weather:
-            def bulletin(self, **kwargs): return HTML, weather
+            def bulletin(self, **kwargs):
+                if kwargs != {'wait_seconds':32,'wait_for_refresh':True}:
+                    raise AssertionError('Cold publication must wait for bounded source retries')
+                return HTML, weather
         class Alerts:
             def __init__(self, **kwargs):
                 self.national = kwargs['national_loader']
