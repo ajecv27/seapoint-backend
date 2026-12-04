@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:seapoint_demo/official_bulletin_source.dart';
 import 'package:seapoint_demo/official_dashboard_client.dart';
+import 'package:seapoint_demo/plain_weather_synopsis.dart';
 import 'official_dashboard_client_test.dart' as published;
 
 String metBulletin(DateTime now, {DateTime? issued, DateTime? valid,
@@ -26,6 +27,31 @@ String metBulletin(DateTime now, {DateTime? issued, DateTime? valid,
 }
 
 void main() {
+  test('new jargon in unfamiliar wording keeps the weather system, place and time', () {
+    expect(plainWeatherSynopsis('A tropical wave near Barbuda may increase low level pockets '
+        'of moisture in a moderate to fresh wind flow at 6 pm.'),
+      'A tropical wave near Barbuda may increase patches of moist air in moderate to brisk winds at 6 pm.');
+  });
+  test('December 4 source gives current temperatures, coastal advisory and a plain local synopsis', () {
+    final now = DateTime.utc(2026, 12, 4, 14);
+    const source = 'An increase in low level pockets of moisture moving across the area on a '
+        'moderate to fresh wind flow will maintain a heightened chance for shower '
+        'activity over and around the islands frequently during the next 24 hours.';
+    const expected = 'Frequent showers are more likely over and around the islands during '
+        'the next 24 hours, with moderate to brisk winds.';
+    final report = parseMetOfficeBulletin(metBulletin(now,
+      issued: DateTime.utc(2026, 12, 4, 9, 47), valid: DateTime.utc(2026, 12, 5, 12),
+      synopsis: source, marine: 'Therefore a small craft advisory remains in effect '
+          'mainly for coastal waters east and north of the islands.')
+        .replaceAll('24&deg;C', '23&deg;C'), now);
+    expect(report.highC, 31); expect(report.lowC, 23);
+    expect(report.issuedAt, DateTime.utc(2026, 12, 4, 9, 47));
+    expect(report.validUntil, DateTime.utc(2026, 12, 5, 12));
+    expect(report.forecast['source_synopsis'], source);
+    expect(report.synopsis, expected);
+    expect(mergeNationalMarineAlerts(report, {})['alerts'], ['Small Craft Advisory']);
+    expect(report.marineNotice, contains('east and north'));
+  });
   final now = DateTime.utc(2026, 12, 3, 13);
   test('direct source preserves actual clocks, temperatures and the complete marine notice', () {
     final report = parseMetOfficeBulletin(metBulletin(now), now);

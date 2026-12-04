@@ -15,6 +15,15 @@ def _capital(text):
 
 
 def _chance_sentence(sentence):
+    frequent = re.fullmatch(
+        r'An increase in low[- ]level pockets of moisture moving across the area on a '
+        r'moderate to fresh wind\s*flow will maintain a (?:heightened|higher|increased) '
+        r'chance (?:for|of) (?:shower activity|showers) '
+        r'(?P<place>over and around [^.!?]+?) frequently during the next '
+        r'(?P<hours>\d+) hours[.!?]?', sentence, re.I)
+    if frequent:
+        return (f"Frequent showers are more likely {frequent['place']} during the next "
+                f"{frequent['hours']} hours, with moderate to brisk winds.")
     clouds = re.fullmatch(
         r'Low[- ]level cloud patches and pockets of moisture will continue to support '
         r'(?P<event>(?:(?:brief|passing|scattered|isolated|heavy|light)\s+)*'
@@ -107,9 +116,13 @@ def plain_language_synopsis(source):
          r'(?: and (?:dry|moist|warm|cool|stable|unstable))?) air\s*mass\b', r'\1 air'),
         (r'\b(drier|dry|moist|wetter|warm|cool) air\s*mass\b', r'\1 air'),
         (r'\bair\s*mass\b', 'body of air'),
+        (r'\blow[- ]level (?:pockets|patches) of moisture\b', 'patches of moist air'),
+        (r'\b(?:a\s+)?moderate to fresh wind\s*flow\b', 'moderate to brisk winds'),
+        (r'\bheightened chance (?:for|of)\b', 'higher chance of'),
         (r'\bmoisture advection\b', 'moist air moving in'),
         (r'\blow[- ]level wind\s*flow\b', 'winds near the ground'),
         (r'\bwindflow\b', 'winds'),
+        (r'\bwind flow\b', 'winds'),
         (r'\bshallow moisture\b', 'a small amount of moist air'),
         (r'\bavailable moisture\b', 'moist air'),
         (r'\b(?:available\s+)?low[- ]level moisture(?: pockets)?\b', 'moist air'),

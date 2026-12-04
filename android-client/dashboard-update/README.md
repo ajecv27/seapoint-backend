@@ -28,12 +28,21 @@ probability, timing, negation or hazards. The current location picker covers
 Antigua and Barbuda; the synopsis names the selected island. Unsupported countries
 are rejected instead of receiving Antigua data.
 
+The December 4 moisture/wind discussion is shortened to a complete sentence about
+more likely, frequent showers, retaining its location, 24-hour period and wind
+strength. The original synopsis and the advisory's coastal scope remain intact.
+
 ## Install
 
 Run the pinned `android-client/dashboard-cleanup-update.ps1` from the reviewed
 SeaPoint project folder, run `flutter analyze`, then stop and run the phone app
 once. Subsequent bulletin changes do not require a relaunch or repeated manual
 refresh. No new dependency, API key or tide subscription is required.
+
+This changes Flutter code and takes effect after rebuilding and installing the
+phone app once. Weather/Marine update rows, "Saved synopsis" and the old bulletin
+footer identify an older installed dashboard. The combined updater also accepts
+the previous opening-refresh version and upgrades its synopsis helper safely.
 
 The updater combines the earlier compact dashboard/advisory fixes with this
 opening refresh. It accepts the reviewed base, compact, advisory and automatic
