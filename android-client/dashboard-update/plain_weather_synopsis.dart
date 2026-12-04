@@ -13,6 +13,15 @@ String plainWeatherSynopsis(String source) {
     r'(?<time>\s+(?:today|tonight|tomorrow|this morning|this afternoon|this evening))?[.!?]?$',
     caseSensitive: false);
   final sentences = text.split(RegExp(r'(?<=[.!?])\s+')).map((sentence) {
+    final frequent = RegExp(r'^An increase in low[- ]level pockets of moisture moving across the area on a '
+        r'moderate to fresh wind\s*flow will maintain a (?:heightened|higher|increased) '
+        r'chance (?:for|of) (?:shower activity|showers) '
+        r'(?<place>over and around [^.!?]+?) frequently during the next '
+        r'(?<hours>\d+) hours[.!?]?$', caseSensitive: false).firstMatch(sentence);
+    if (frequent != null) {
+      return 'Frequent showers are more likely ${frequent.namedGroup('place')} during the next '
+          '${frequent.namedGroup('hours')} hours, with moderate to brisk winds.';
+    }
     final clouds = RegExp(r'^Low[- ]level cloud patches and pockets of moisture '
         r'will continue to support ((?:(?:brief|passing|scattered|isolated|heavy|light)\s+)*'
         r'(?:showers|rain|thunderstorms))(\s+across\s+[^.!?]+)[.!?]?$',
@@ -35,6 +44,9 @@ String plainWeatherSynopsis(String source) {
   });
   text = sentences.join(' ');
   final terms = <String, String>{
+    r'\blow[- ]level (?:pockets|patches) of moisture\b': 'patches of moist air',
+    r'\b(?:a\s+)?moderate to fresh wind\s*flow\b': 'moderate to brisk winds',
+    r'\bheightened chance (?:for|of)\b': 'higher chance of',
     r'\b(?:available\s+)?low[- ]level moisture(?: pockets)?\b': 'moist air',
     r'\bmoisture pockets\b': 'patches of moist air',
     r'\bavailable moisture\b': 'moist air',
@@ -42,6 +54,7 @@ String plainWeatherSynopsis(String source) {
     r'\bmoisture advection\b': 'moist air moving in',
     r'\blow[- ]level wind\s*flow\b': 'winds near the ground',
     r'\bwindflow\b': 'winds',
+    r'\bwind flow\b': 'winds',
     r'\bshower activity\b': 'showers',
     r'\bconvective showers\b': 'showers',
     r'\bconvective activity\b': 'the growth of rain clouds',

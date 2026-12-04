@@ -14,6 +14,27 @@ PLAIN = ('Showers are more likely across the Leeward Islands tonight. '
 
 
 class PlainSynopsisTests(unittest.TestCase):
+    def test_new_jargon_in_an_unfamiliar_sentence_keeps_system_place_and_time(self):
+        source = ('A tropical wave near Barbuda may increase low level pockets of moisture '
+                  'in a moderate to fresh wind flow at 6 pm.')
+        self.assertEqual(simplify(source), 'A tropical wave near Barbuda may increase patches '
+                         'of moist air in moderate to brisk winds at 6 pm.')
+
+    def test_december_fourth_frequency_wind_and_period_stay_in_plain_words(self):
+        source = ('An increase in low level pockets of moisture moving across the area on a '
+                  'moderate to fresh wind flow will maintain a heightened chance for shower '
+                  'activity over and around the islands frequently during the next 24 hours.')
+        expected = ('Frequent showers are more likely over and around the islands during '
+                    'the next 24 hours, with moderate to brisk winds.')
+        self.assertEqual(simplify(source), expected)
+        self.assertEqual(simplify(expected), expected)
+        self.assertEqual(simplify(source.replace('the islands', 'Barbuda')),
+                         expected.replace('the islands', 'Barbuda'))
+        hazard = ' Heavy rain may cause flooding in Antigua, with gusts to 48 km/h.'
+        self.assertEqual(simplify(source + hazard), expected + hazard)
+        self.assertIn('If', simplify('If ' + source[0].lower() + source[1:]))
+        self.assertIn('strong', simplify(source.replace('moderate to fresh', 'strong')))
+
     def test_cloud_and_moisture_explanation_preserves_places_and_later_hazards(self):
         source = ('Low level cloud patches and pockets of moisture will continue to support '
                   'brief passing showers across the Leeward Islands and British Virgin Islands.')
