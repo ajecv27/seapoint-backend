@@ -131,18 +131,30 @@ class OfficialDashboardClient {
 
   Future<OfficialWeatherReport?> _readDirect(String country) async {
     try {
-      final uri = Uri.parse(metOfficeBulletinUrl).replace(queryParameters: {
-        'seapoint_check': '${clock().toUtc().millisecondsSinceEpoch}',
-      });
-      final response = await client.get(uri, headers: {'Cache-Control': 'no-cache'})
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) throw StateError('Official source unavailable');
-      final value = parseMetOfficeBulletin(utf8.decode(response.bodyBytes, allowMalformed: true), clock());
-      final old = _directRecent[country];
-      if (old != null && old.isValidAt(clock()) && value.issuedAt.isBefore(old.issuedAt)) return old;
-      _directRecent[country] = value;
-      return value;
-    } catch (_) {
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          final uri = Uri.parse(metOfficeBulletinUrl).replace(queryParameters: {
+            'seapoint_check': '${clock().toUtc().millisecondsSinceEpoch}-$attempt',
+          });
+          final response = await client.get(uri, headers: {'Cache-Control': 'no-cache'})
+              .timeout(const Duration(seconds: 8));
+          if (response.statusCode != 200) {
+            if (!const [408, 429, 500, 502, 503, 504].contains(response.statusCode)) return null;
+            throw StateError('Official source temporarily unavailable');
+          }
+          final value = parseMetOfficeBulletin(utf8.decode(response.bodyBytes, allowMalformed: true), clock());
+          final old = _directRecent[country];
+          if (old != null && old.isValidAt(clock()) && value.issuedAt.isBefore(old.issuedAt)) {
+            throw StateError('Official source returned an older issue');
+          }
+          _directRecent[country] = value;
+          return value;
+        } on FormatException {
+          return null;
+        } catch (_) {
+          if (attempt < 2) await pause(Duration(seconds: attempt + 1));
+        }
+      }
       return null;
     } finally {
       _directRequested[country] = clock();

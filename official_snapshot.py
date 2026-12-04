@@ -43,7 +43,9 @@ def collect(country='AG', previous=None):
     if country not in COUNTRIES:
         raise ValueError('Unsupported official bulletin country')
     service = OfficialWeatherService()
-    _, weather = service.bulletin(wait_for_refresh=True)
+    # Three bounded source attempts can take 27 seconds in a cold process.
+    # Do not abandon a healthy in-flight retry after the HTTP endpoint's 9s wait.
+    _, weather = service.bulletin(wait_seconds=32, wait_for_refresh=True)
     if not weather['is_current'] or weather['stale']:
         raise ValueError('The official country bulletin could not be checked')
     if previous and previous.get('country_code') == country:

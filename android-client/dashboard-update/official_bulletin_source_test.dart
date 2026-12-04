@@ -139,4 +139,57 @@ void main() {
     client.requestFresh('AG');
     expect((await client.weather('AG')).issuedAt, now); expect(reads, 2);
   });
+  test('source timeout and gateway failure recover automatically in one shared opening read', () async {
+    var sourceReads = 0;
+    final delays = <Duration>[];
+    final client = OfficialDashboardClient(MockClient((request) async {
+      if (request.url.host == 'www.antiguamet.com') {
+        sourceReads++;
+        expect(request.headers['Cache-Control'], 'no-cache');
+        expect(request.url.queryParameters['seapoint_check'], endsWith('-${sourceReads - 1}'));
+        if (sourceReads == 1) throw TimeoutException('temporary source timeout');
+        if (sourceReads == 2) return http.Response('{}', 502);
+        return http.Response(metBulletin(now, issued: now), 200);
+      }
+      return http.Response(jsonEncode(published.snapshot(now)), 200);
+    }), clock: () => now, pause: (delay) async { delays.add(delay); });
+    final weather = client.weather('AG');
+    final alerts = client.alerts('AG');
+    final report = await weather;
+    expect(report.issuedAt, now);
+    expect(report.checkedAt, now);
+    expect(jsonDecode((await alerts).body)['alerts'], contains('Small Craft Advisory'));
+    expect(sourceReads, 3);
+    expect(delays, [const Duration(seconds: 1), const Duration(seconds: 2)]);
+  });
+  test('persistent source outage stops retrying and retains honest saved source times', () async {
+    var sourceReads = 0;
+    final body = published.snapshot(now, age: const Duration(minutes: 20));
+    final client = OfficialDashboardClient(MockClient((request) async {
+      if (request.url.host == 'www.antiguamet.com') {sourceReads++; return http.Response('{}', 503);}
+      if (request.url.host == 'raw.githubusercontent.com') return http.Response(jsonEncode(body), 200);
+      return http.Response('{}', 503);
+    }), clock: () => now, pause: (_) async {});
+    final weather = await client.weather('AG');
+    expect(sourceReads, 3);
+    expect(weather.serverSaved, isTrue);
+    expect(weather.checkedAt, now.subtract(const Duration(minutes: 20)));
+    expect(weather.issuedAt, DateTime.parse(body['weather']['forecast']['issued_at']));
+  });
+  test('an older source response is retried before it can replace the known issue', () async {
+    var sourceReads = 0;
+    var older = false;
+    final client = OfficialDashboardClient(MockClient((request) async {
+      sourceReads++;
+      return http.Response(metBulletin(now,
+          issued: older && sourceReads < 4 ? now.subtract(const Duration(hours: 2)) : now), 200);
+    }), clock: () => now, pause: (_) async {});
+    final first = await client.weather('AG');
+    older = true;client.requestFresh('AG');
+    final next = await client.weather('AG');
+    expect(sourceReads, 4);
+    expect(next.issuedAt, first.issuedAt);
+    expect(next.checkedAt, now);
+  });
+
 }

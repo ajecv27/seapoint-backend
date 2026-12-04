@@ -2,12 +2,14 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from io import BytesIO
 import threading
 import time
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
-from official_weather import OfficialWeatherService, SourceResponse, parse_bulletin
+from official_weather import OfficialWeatherService, SourceResponse, fetch_bulletin, parse_bulletin
 import cloud_server
 
 NOW = datetime(2026, 11, 30, 22, tzinfo=timezone.utc)
@@ -81,7 +83,7 @@ class WeatherCacheTests(unittest.TestCase):
         self.assertEqual(service.snapshot()['status'],'ready')
 
     def test_cache_does_not_rewrite_issue_or_source_check_times(self):
-        current=[NOW];service=self.service(current=current)
+        current=[NOW];service=self.service(current=current, cache_seconds=300)
         first=complete(service);current[0]+=timedelta(minutes=2)
         second=service.snapshot()
         self.assertEqual(first['checked_at'],second['checked_at'])
@@ -155,6 +157,73 @@ class WeatherCacheTests(unittest.TestCase):
         self.assertIsNone(result['forecast'])
         self.assertFalse(result['is_current'])
         self.assertNotIn('alerts',result)
+
+    def test_an_older_valid_source_response_cannot_replace_a_newer_issue(self):
+        current=[NOW];bodies=[HTML]
+        service=self.service(lambda *args:SourceResponse(bodies[0]),current=current)
+        first=complete(service)
+        bodies[0]=HTML.replace(b'4:04 PM',b'3:04 PM')
+        current[0]+=timedelta(minutes=2)
+        result=complete(service)
+        self.assertEqual(result['forecast'],first['forecast'])
+        self.assertEqual(result['checked_at'],first['checked_at'])
+        self.assertEqual(result['fetched_at'],first['fetched_at'])
+        self.assertEqual(service.bulletin()[0],HTML)
+        self.assertTrue(result['stale'])
+
+    def test_server_polling_detects_a_new_issue_and_recovers_without_dashboard_requests(self):
+        current=[NOW];calls=[];initial=threading.Event();second=threading.Event();recovered=threading.Event()
+        newer=HTML.replace(b'4:04 PM',b'5:04 PM').replace(b'32<sup>',b'31<sup>')
+        def source(*args):
+            calls.append(1)
+            if len(calls)==2:
+                second.set();raise OSError('temporary source outage')
+            if len(calls)>2:
+                recovered.set();return SourceResponse(newer)
+            initial.set();return SourceResponse(HTML)
+        service=self.service(source,current=current)
+        service.start_polling(interval_seconds=.005)
+        service.start_polling(interval_seconds=.005)
+        try:
+            self.assertTrue(initial.wait(2));self.assertTrue(service._done.wait(2))
+            current[0]+=timedelta(seconds=61)
+            self.assertTrue(second.wait(2));self.assertTrue(service._done.wait(2))
+            current[0]+=timedelta(seconds=16)
+            self.assertTrue(recovered.wait(2));self.assertTrue(service._done.wait(2))
+            self.assertEqual(service._forecast['issued_at'],'2026-11-30T21:04:00+00:00')
+            self.assertEqual(service._forecast['high_c'],31)
+            self.assertEqual(len(calls),3)
+        finally:
+            service.close()
+        self.assertFalse(service._poller.is_alive())
+
+
+class SourceRecoveryTests(unittest.TestCase):
+    def test_transport_failures_recover_in_one_fetch_and_bypass_shared_caches(self):
+        body=BytesIO(HTML);body.headers={'ETag':'new-source'}
+        failures=[TimeoutError('source slow'),HTTPError('source',502,'gateway',{},None),body]
+        with patch('official_weather.urlopen',side_effect=failures) as fetch, \
+             patch('official_weather.time.sleep') as pause, \
+             patch('official_weather.time.time_ns',side_effect=[101,102,103]):
+            result=fetch_bulletin('old-source','old-date')
+        self.assertEqual(result.body,HTML)
+        self.assertEqual(result.etag,'new-source')
+        self.assertEqual([c.args[0] for c in pause.call_args_list],[1,2])
+        self.assertEqual(len(fetch.call_args_list),3)
+        for i,call in enumerate(fetch.call_args_list):
+            request=call.args[0]
+            self.assertTrue(request.full_url.endswith('seapoint_check='+str(101+i)))
+            self.assertEqual(request.get_header('Cache-control'),'no-cache')
+            self.assertEqual(request.get_header('If-none-match'),'old-source')
+            self.assertEqual(call.kwargs['timeout'],8)
+        self.assertEqual(parse_bulletin(result.body)['issued_at'],'2026-11-30T20:04:00+00:00')
+
+    def test_recovery_stops_after_three_failures_and_does_not_retry_a_missing_page(self):
+        for error,count in [(URLError('offline'),3),(HTTPError('source',404,'missing',{},None),1)]:
+            with patch('official_weather.urlopen',side_effect=error) as fetch, \
+                 patch('official_weather.time.sleep'):
+                with self.assertRaises(type(error)):fetch_bulletin()
+                self.assertEqual(fetch.call_count,count)
 
 
 class OfficialWeatherHTTPTests(unittest.TestCase):

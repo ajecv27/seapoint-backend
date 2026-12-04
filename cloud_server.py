@@ -1292,7 +1292,7 @@ def load_official_marine_alerts():
 
 
 OFFICIAL_WEATHER = OfficialWeatherService()
-OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts, cap_loader=load_cap_alerts,
+OFFICIAL_ALERTS = OfficialAlertService(marine_loader=load_official_marine_alerts, cap_loader=load_cap_alerts, cache_ttl=60,
     national_loader=lambda: OFFICIAL_WEATHER.bulletin(wait_for_refresh=True)[1])
 
 
@@ -1736,12 +1736,14 @@ def main():
     # Publish HTTP before loading routing geometry in its isolated worker.
     # The legacy forecast endpoints still start their providers on demand;
     # the published radar uses its separately generated static forecast.
+    OFFICIAL_WEATHER.start_polling()
     MARINE_ROUTES.start()
     print(f'SeaPoint backend running on port {port}', flush=True)
     try:
         server.serve_forever()
     finally:
         server.server_close()
+        OFFICIAL_WEATHER.close()
         MARINE_ROUTES.close()
 
 
