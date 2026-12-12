@@ -20,6 +20,7 @@ on:
       - 'arome_maps.py'
       - 'tests/rain_motion_test.js'
       - 'tests/radar_transition_test.js'
+      - 'tests/radar_playback_test.js'
       - 'android-client/tide-cache**'
       - 'android-client/tide-cache/**'
       - 'android-client/navigation-guidance**'
@@ -62,6 +63,7 @@ on:
       - 'arome_maps.py'
       - 'tests/rain_motion_test.js'
       - 'tests/radar_transition_test.js'
+      - 'tests/radar_playback_test.js'
       - 'android-client/tide-cache**'
       - 'android-client/tide-cache/**'
       - 'android-client/navigation-guidance**'
@@ -142,6 +144,7 @@ jobs:
       - run: node --test tests/radar_watchdog_test.cjs tests/radar_publication_test.cjs
       - run: node tests/rain_motion_test.js
       - run: node tests/radar_transition_test.js
+      - run: node tests/radar_playback_test.js
       - run: node tests/global_rain_test.js
       - name: Create a non-weather artifact for the live readiness check
         run: node -e "require('fs').writeFileSync('readiness-smoke.txt', 'SeaPoint artifact readiness check')"

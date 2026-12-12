@@ -199,8 +199,8 @@ async function captureRainFrame(frame,layer){
  for(let i=0;i<tiles.length;i++){const r=tiles[i].el.getBoundingClientRect();ctx.drawImage(images[i],r.left-rect.left,r.top-rect.top,r.width,r.height);}
  return {pixels:ctx.getImageData(0,0,canvas.width,canvas.height),bounds:map.getBounds()};
 }
-function prefetchFollowingMotion(a,b){
- if(!playing||motionPrefetch||!rainMotionRenderer||!rainMotionRenderer.prefetchPair||motionViewChanging)return;
+function prefetchFollowingMotion(a,b,initial=false){
+ if((!playing&&!initial)||motionPrefetch||!rainMotionRenderer||!rainMotionRenderer.prefetchPair||motionViewChanging)return;
  const pool=b.kind==='forecast'?predictionFrames:radarFrames,index=pool.indexOf(b),next=pool[index+1];
  if(!next||next.kind!==b.kind||next.time-b.time>(b.kind==='observed'?900:5400)||(b.kind==='forecast'&&!sameForecastSource(b,next)))return;
  const id=motionPairKey(b,next);if(motionPrefetchedKeys.has(id))return;
@@ -338,6 +338,8 @@ function render(){
  motionBuffered=false;
  if(!active.length)return false;
  const kind=radarFrames.length&&position<=observationEnd()?'observed':'forecast';
+ // Prepare the first prediction while history is visible, before the handoff.
+ if(kind==='observed'&&position>=observationEnd()-900&&predictionFrames.length>1)prefetchFollowingMotion(null,predictionFrames[0],true);
  const pool=kind==='observed'?radarFrames:predictionFrames.some(frame=>validForecastFrame(frame)&&frame.time>Date.now()/1000)?predictionFrames.filter(frame=>validForecastFrame(frame)):[];
  $('timeline').value=String(Math.round(position));$('clock').textContent=format(position);
  if(!pool.length||position<pool[0].time||position>pool.at(-1).time){
@@ -487,11 +489,15 @@ function tick(ms){
     const candidate=position+Math.min(ms-lastTick,100)*rate/1000;
     const old=position;
     if(inObserved&&predictionFrames.length&&timelineEnd>observationEnd()&&candidate>observationEnd()){
-     position=observationEnd();holdAction='forecast';holdUntil=ms+2500;
+     // History and prediction are distinct products. Enter the first real
+     // forecast frame immediately; do not freeze the last observation for 2.5s
+     // or invent motion through the gap between the two products.
+     position=Math.max(observationEnd()+1,predictionFrames[0].time);
     }else if(candidate>=timelineEnd){
      position=timelineEnd;holdAction='loop';holdUntil=ms+(inObserved?2500:1500);
     }else position=candidate;
-    if(render()===false){position=motionBuffered&&motionWanted?Math.max(old,Math.min(candidate,motionWanted.a.time)):old;$('timeline').value=String(Math.round(position));$('clock').textContent=format(position);holdUntil=0;holdAction='';}
+    const target=position;
+    if(render()===false){position=motionBuffered&&motionWanted?Math.max(old,Math.min(target,motionWanted.a.time)):old;$('timeline').value=String(Math.round(position));$('clock').textContent=format(position);holdUntil=0;holdAction='';}
    }
   }
   lastTick=ms;

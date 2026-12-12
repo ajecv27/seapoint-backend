@@ -898,7 +898,7 @@ $definitionJson = @'
     "path": "lib/official_alert_feed.dart",
     "backup_name": "official_alert_feed.dart",
     "before_sha256": "3956b7edbe5905053de85a2cb873bf3c7a8ccef8a0a30559d2b45934cef88f91",
-    "after_sha256": "ab07e0a3a823ba903369ef9b73bfaaf52144b01677e904d1a689c1280adda63e",
+    "after_sha256": "4383920b659e370def36a0bfb6a8428111e0f5bf0f58315e3dee0f7c4b81bf84",
     "patches": [
       {
         "start": 7037,
@@ -908,20 +908,48 @@ $definitionJson = @'
       {
         "start": 10289,
         "length": 78,
-        "replacement": "      return alerts.isEmpty ? 'Alerts not updated' : names;\n"
+        "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
       },
       {
         "start": 10665,
         "length": 87,
-        "replacement": "      return alerts.isEmpty ? 'Alerts not updated' : names;\n"
+        "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+      },
+      {
+        "start": 10758,
+        "length": 81,
+        "replacement": "    if (effectiveStatus == 'ready') return alerts.isEmpty ? 'No active alerts' : names;\n"
       }
     ],
     "alternate_versions": [
       {
         "path": "lib/official_alert_feed.dart",
         "backup_name": "official_alert_feed.dart",
+        "before_sha256": "ab07e0a3a823ba903369ef9b73bfaaf52144b01677e904d1a689c1280adda63e",
+        "after_sha256": "4383920b659e370def36a0bfb6a8428111e0f5bf0f58315e3dee0f7c4b81bf84",
+        "patches": [
+          {
+            "start": 10466,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 10824,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 10890,
+            "length": 81,
+            "replacement": "    if (effectiveStatus == 'ready') return alerts.isEmpty ? 'No active alerts' : names;\n"
+          }
+        ]
+      },
+      {
+        "path": "lib/official_alert_feed.dart",
+        "backup_name": "official_alert_feed.dart",
         "before_sha256": "3e9cac7b4d7edd8a307c2090bdb09d1878cc05203821b837f644b63739ef3405",
-        "after_sha256": "55d107cab84db98d49525aa1ca79b8f16420ef7f4966cf885a3b27a685cecb73",
+        "after_sha256": "352e29dd1fc90e98d0d052c6e311c6d3feb20d188e6673829c5edc269c9733cc",
         "patches": [
           {
             "start": 7353,
@@ -931,12 +959,40 @@ $definitionJson = @'
           {
             "start": 10605,
             "length": 78,
-            "replacement": "      return alerts.isEmpty ? 'Alerts not updated' : names;\n"
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
           },
           {
             "start": 10981,
             "length": 87,
-            "replacement": "      return alerts.isEmpty ? 'Alerts not updated' : names;\n"
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 11074,
+            "length": 81,
+            "replacement": "    if (effectiveStatus == 'ready') return alerts.isEmpty ? 'No active alerts' : names;\n"
+          }
+        ]
+      },
+      {
+        "path": "lib/official_alert_feed.dart",
+        "backup_name": "official_alert_feed.dart",
+        "before_sha256": "55d107cab84db98d49525aa1ca79b8f16420ef7f4966cf885a3b27a685cecb73",
+        "after_sha256": "352e29dd1fc90e98d0d052c6e311c6d3feb20d188e6673829c5edc269c9733cc",
+        "patches": [
+          {
+            "start": 10782,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 11140,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 11206,
+            "length": 81,
+            "replacement": "    if (effectiveStatus == 'ready') return alerts.isEmpty ? 'No active alerts' : names;\n"
           }
         ]
       },
@@ -944,12 +1000,27 @@ $definitionJson = @'
         "path": "lib/official_alert_feed.dart",
         "backup_name": "official_alert_feed.dart",
         "before_sha256": "b984de90cc616a63a1f9b3122af88a53b2a09998931c4bf5e51a88dc4868ce60",
-        "after_sha256": "ab07e0a3a823ba903369ef9b73bfaaf52144b01677e904d1a689c1280adda63e",
+        "after_sha256": "4383920b659e370def36a0bfb6a8428111e0f5bf0f58315e3dee0f7c4b81bf84",
         "patches": [
           {
             "start": 7037,
             "length": 37,
             "replacement": "    // A source validity bound is explicit evidence too, even when the alert\n    // product does not publish its own expiry. Keep that original bound.\n    if (expiry != null || freshnessLimit != null) return true;\n"
+          },
+          {
+            "start": 10289,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 10647,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 10713,
+            "length": 81,
+            "replacement": "    if (effectiveStatus == 'ready') return alerts.isEmpty ? 'No active alerts' : names;\n"
           }
         ]
       },
@@ -957,12 +1028,27 @@ $definitionJson = @'
         "path": "lib/official_alert_feed.dart",
         "backup_name": "official_alert_feed.dart",
         "before_sha256": "1100001062e5df162365125febe3e16650bc02b6393e3a82f244373ff1261a10",
-        "after_sha256": "55d107cab84db98d49525aa1ca79b8f16420ef7f4966cf885a3b27a685cecb73",
+        "after_sha256": "352e29dd1fc90e98d0d052c6e311c6d3feb20d188e6673829c5edc269c9733cc",
         "patches": [
           {
             "start": 7353,
             "length": 37,
             "replacement": "    // A source validity bound is explicit evidence too, even when the alert\n    // product does not publish its own expiry. Keep that original bound.\n    if (expiry != null || freshnessLimit != null) return true;\n"
+          },
+          {
+            "start": 10605,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 10963,
+            "length": 60,
+            "replacement": "      return alerts.isEmpty ? 'Check official alerts' : names;\n"
+          },
+          {
+            "start": 11029,
+            "length": 81,
+            "replacement": "    if (effectiveStatus == 'ready') return alerts.isEmpty ? 'No active alerts' : names;\n"
           }
         ]
       }
@@ -999,11 +1085,12 @@ $definitionJson = @'
   {
     "path": "lib/official_dashboard_client.dart",
     "backup_name": "official_dashboard_client.dart",
-    "content": "import 'dart:async';\nimport 'dart:convert';\nimport 'package:http/http.dart' as http;\nimport 'official_weather_feed.dart';\nimport 'official_bulletin_source.dart';\n\nconst officialCountryNames = {'AG': 'Antigua and Barbuda'};\n\n/// A public source snapshot is a fast first read; its original source clocks\n/// and country identity remain authoritative, including during an outage.\nclass PublishedOfficialDashboard {\n  PublishedOfficialDashboard._(this.country, this.publishedAt, this.weather, this.alerts);\n  final String country;\n  final DateTime publishedAt;\n  final OfficialWeatherReport weather;\n  final Map<String, dynamic> alerts;\n\n  factory PublishedOfficialDashboard.fromJson(Map<String, dynamic> data,\n      {required String country, required DateTime now}) {\n    if (!officialCountryNames.containsKey(country) || data['schema_version'] != 1 ||\n        data['country_code'] != country || data['country_name'] != officialCountryNames[country]) {\n      throw const FormatException('Official bulletin country mismatch');\n    }\n    final published = DateTime.tryParse(data['published_at']?.toString() ?? '')?.toUtc();\n    if (published == null || published.difference(now) > const Duration(minutes: 2) ||\n        now.difference(published) > const Duration(hours: 48)) {\n      throw const FormatException('Invalid bulletin publication clock');\n    }\n    final rawWeather = data['weather'];\n    final rawAlerts = data['alerts'];\n    if (rawWeather is! Map<String, dynamic> || rawAlerts is! Map<String, dynamic> ||\n        rawWeather['country_code'] != country || rawAlerts['country_code'] != country ||\n        rawAlerts['checked'] is! Map || (rawAlerts['checked'] as Map).isEmpty ||\n        rawAlerts['alerts'] is! List ||\n        (rawAlerts['alerts'] as List).any((value) => value is! String || value.trim().isEmpty) ||\n        !const ['ready', 'partial', 'unavailable'].contains(rawAlerts['status'])) {\n      throw const FormatException('Incomplete official country snapshot');\n    }\n    final weather = OfficialWeatherReport.fromJson(rawWeather);\n    if (!weather.isValidAt(now)) throw const FormatException('Official bulletin is outside validity');\n    return PublishedOfficialDashboard._(country, published, weather,\n        Map.unmodifiable(rawAlerts));\n  }\n\n  bool isFreshAt(DateTime now) {\n    final checked = weather.checkedAt;\n    return now.difference(publishedAt) < const Duration(minutes: 5) &&\n        checked != null && now.difference(checked) < const Duration(minutes: 10) &&\n        checked.difference(now) <= const Duration(minutes: 2) && !weather.serverSaved;\n  }\n\n  OfficialWeatherReport savedWeather() => OfficialWeatherReport.fromJson({\n    ...weather.json, 'stale': true,\n  });\n\n  Map<String, dynamic> alertsAt(DateTime now, {bool saved = false}) {\n    final checked = alerts['checked'] as Map;\n    var stale = saved;\n    final checks = <String, dynamic>{};\n    for (final entry in checked.entries) {\n      if (entry.value is! Map) { stale = true; continue; }\n      final value = Map<String, dynamic>.from(entry.value as Map);\n      final stamp = DateTime.tryParse(value['checked_at']?.toString() ?? '')?.toUtc();\n      final limit = DateTime.tryParse(value['fresh_until']?.toString() ?? '')?.toUtc();\n      if (saved || stamp == null || now.difference(stamp) > const Duration(minutes: 10) ||\n          stamp.difference(now) > const Duration(minutes: 2) ||\n          limit != null && !now.isBefore(limit)) {\n        stale = true;\n        value['cached'] = true;\n        value['state'] = 'unknown';\n        value['active'] = false;\n      }\n      checks[entry.key.toString()] = value;\n    }\n    final verified = checks.values.where((value) => value is Map &&\n        value['state'] != 'unknown' && value['cached'] != true).length;\n    return {...alerts, 'checked': checks,\n      'coverage': {'sources_total': checks.length, 'sources_verified': verified,\n        'sources_unknown': checks.length - verified},\n      if (stale) 'status': 'partial', 'snapshot_saved': stale,\n    };\n  }\n}\n\n/// Weather and alerts share one small country snapshot request. A slow alert\n/// source never blocks the separate weather response or dashboard rendering.\nclass OfficialDashboardClient {\n  OfficialDashboardClient(this.client, {DateTime Function()? clock,\n      this.checkMetOffice = true, Future<void> Function(Duration)? pause})\n      : clock = clock ?? DateTime.now,\n        pause = pause ?? Future<void>.delayed;\n  final http.Client client;\n  final DateTime Function() clock;\n  final bool checkMetOffice;\n  final Future<void> Function(Duration) pause;\n  final _directPending = <String, Future<OfficialWeatherReport?>>{};\n  final _directRecent = <String, OfficialWeatherReport?>{};\n  final _directRequested = <String, DateTime>{};\n  final _pending = <String, Future<PublishedOfficialDashboard?>>{};\n  final _recent = <String, PublishedOfficialDashboard?>{};\n  final _requested = <String, DateTime>{};\n  final _etags = <String, String>{};\n  final _bodies = <String, Map<String, dynamic>>{};\n\n  void requestFresh(String country) {\n    _country(country);\n    _directRequested.remove(country);\n    _requested.remove(country);\n  }\n\n  void _country(String code) {\n    if (!officialCountryNames.containsKey(code)) {\n      throw const FormatException('No official provider for selected country');\n    }\n  }\n\n  Future<OfficialWeatherReport?> _direct(String country) {\n    _country(country);\n    if (!checkMetOffice) return Future.value(null);\n    final pending = _directPending[country];\n    if (pending != null) return pending;\n    final last = _directRequested[country], old = _directRecent[country];\n    if (last != null && clock().difference(last) < const Duration(seconds: 20)) {\n      return Future.value(old?.isValidAt(clock()) == true ? old : null);\n    }\n    final task = _readDirect(country);\n    _directPending[country] = task;\n    task.whenComplete(() => _directPending.remove(country));\n    return task;\n  }\n\n  Future<OfficialWeatherReport?> _readDirect(String country) async {\n    try {\n      for (var attempt = 0; attempt < 3; attempt++) {\n        try {\n          final uri = Uri.parse(metOfficeBulletinUrl).replace(queryParameters: {\n            'seapoint_check': '${clock().toUtc().millisecondsSinceEpoch}-$attempt',\n          });\n          final response = await client.get(uri, headers: {'Cache-Control': 'no-cache'})\n              .timeout(const Duration(seconds: 8));\n          if (response.statusCode != 200) {\n            if (!const [408, 429, 500, 502, 503, 504].contains(response.statusCode)) return null;\n            throw StateError('Official source temporarily unavailable');\n          }\n          final value = parseMetOfficeBulletin(utf8.decode(response.bodyBytes, allowMalformed: true), clock());\n          final old = _directRecent[country];\n          if (old != null && old.isValidAt(clock()) && value.issuedAt.isBefore(old.issuedAt)) {\n            throw StateError('Official source returned an older issue');\n          }\n          _directRecent[country] = value;\n          return value;\n        } on FormatException {\n          return null;\n        } catch (_) {\n          if (attempt < 2) await pause(Duration(seconds: attempt + 1));\n        }\n      }\n      return null;\n    } finally {\n      _directRequested[country] = clock();\n    }\n  }\n\n  Future<http.Response> _server(String path) async {\n    for (var attempt = 0; attempt < 3; attempt++) {\n      try {\n        final response = await client.get(Uri.parse(\n            'https://seapoint-backend.onrender.com/$path'))\n            .timeout(const Duration(seconds: 12));\n        if (const [202, 502, 504].contains(response.statusCode)) {\n          throw TimeoutException('Official service is starting');\n        }\n        return response;\n      } on TimeoutException {\n        if (attempt == 2) rethrow;\n      } on http.ClientException {\n        if (attempt == 2) rethrow;\n      }\n      await pause(const Duration(seconds: 2));\n    }\n    throw StateError('Official service did not finish');\n  }\n\n  Future<PublishedOfficialDashboard?> _snapshot(String country) {\n    _country(country);\n    final pending = _pending[country];\n    if (pending != null) return pending;\n    final last = _requested[country];\n    if (last != null && clock().difference(last) < const Duration(seconds: 20)) {\n      final old = _recent[country];\n      return Future.value(old != null && old.weather.isValidAt(clock()) ? old : null);\n    }\n    final task = _readSnapshot(country);\n    _pending[country] = task;\n    task.whenComplete(() => _pending.remove(country));\n    return task;\n  }\n\n  Future<PublishedOfficialDashboard?> _readSnapshot(String country) async {\n    try {\n      final now = clock().toUtc();\n      final uri = Uri.parse('https://raw.githubusercontent.com/ajecv27/seapoint-backend/'\n          'weather-data/$country/latest.json').replace(queryParameters: {\n        'v': '${now.millisecondsSinceEpoch ~/ 60000}',\n      });\n      final response = await client.get(uri, headers: {\n        if (_etags[country] != null) 'If-None-Match': _etags[country]!,\n      }).timeout(const Duration(seconds: 5));\n      Map<String, dynamic>? data;\n      if (response.statusCode == 304) {\n        data = _bodies[country];\n      } else if (response.statusCode == 200) {\n        final decoded = jsonDecode(response.body);\n        if (decoded is Map<String, dynamic>) data = decoded;\n      }\n      if (data == null) throw const FormatException('Published bulletin unavailable');\n      final value = PublishedOfficialDashboard.fromJson(data, country: country, now: clock().toUtc());\n      final old = _recent[country];\n      if (old != null && old.weather.isValidAt(clock()) &&\n          (value.publishedAt.isBefore(old.publishedAt) ||\n           value.weather.issuedAt.isBefore(old.weather.issuedAt))) {\n        return old;\n      }\n      _recent[country] = value;\n      _bodies[country] = data;\n      final etag = response.headers['etag'];\n      if (etag != null) _etags[country] = etag;\n      return value;\n    } catch (_) {\n      // Revalidate retained source validity, never the time of this failed read.\n      final old = _recent[country];\n      return old != null && old.weather.isValidAt(clock()) ? old : null;\n    } finally {\n      _requested[country] = clock();\n    }\n  }\n\n  Future<OfficialWeatherReport> weather(String country,\n      {void Function(OfficialWeatherReport)? onSaved}) async {\n    final direct = await _direct(country);\n    if (direct != null) return direct;\n    final snapshot = await _snapshot(country);\n    if (snapshot != null && snapshot.isFreshAt(clock())) return snapshot.weather;\n    if (snapshot != null) onSaved?.call(snapshot.savedWeather());\n    try {\n      for (var attempt = 0; attempt < 5; attempt++) {\n        final response = await _server('official-weather');\n        final data = jsonDecode(response.body) as Map<String, dynamic>;\n        if (data['updating'] == true && attempt < 4) {\n          await pause(const Duration(seconds: 2));\n          continue;\n        }\n        if (response.statusCode != 200 && response.statusCode != 503) {\n          throw StateError('Official weather HTTP ${response.statusCode}');\n        }\n        final report = OfficialWeatherReport.fromJson(\n            data);\n        if (!report.isValidAt(clock())) throw const FormatException('Official weather expired');\n        return report;\n      }\n      throw StateError('Official bulletin still updating');\n    } catch (_) {\n      if (snapshot != null && snapshot.weather.isValidAt(clock())) return snapshot.savedWeather();\n      rethrow;\n    }\n  }\n\n  http.Response _alertResponse(PublishedOfficialDashboard snapshot, {bool saved = false}) {\n    final data = snapshot.alertsAt(clock(), saved: saved);\n    return http.Response(jsonEncode(data), 200, headers: {'content-type': 'application/json'});\n  }\n\n  Future<http.Response> alerts(String country,\n      {void Function(http.Response)? onSaved}) async {\n    final direct = await _direct(country);\n    http.Response withNational(http.Response response) => direct == null ? response : http.Response(\n        jsonEncode(mergeNationalMarineAlerts(direct, jsonDecode(response.body) as Map<String, dynamic>)),\n        200, headers: {'content-type': 'application/json'});\n    http.Response nationalOnly() => http.Response(jsonEncode(mergeNationalMarineAlerts(direct!, {})),\n        200, headers: {'content-type': 'application/json'});\n    if (direct != null) onSaved?.call(nationalOnly());\n    final snapshot = await _snapshot(country);\n    if (snapshot != null && snapshot.isFreshAt(clock())) return withNational(_alertResponse(snapshot));\n    if (snapshot != null) onSaved?.call(withNational(_alertResponse(snapshot, saved: true)));\n    try {\n      final response = await _server('alerts');\n      final data = jsonDecode(response.body);\n      if (!const [200, 503].contains(response.statusCode) || data is! Map ||\n          data['alerts'] is! List || data['checked'] is! Map || (data['checked'] as Map).isEmpty ||\n          !const ['ready', 'partial', 'unavailable'].contains(data['status'])) {\n        throw const FormatException('Official alert coverage is unavailable');\n      }\n      return withNational(response);\n    } catch (_) {\n      if (snapshot != null) return withNational(_alertResponse(snapshot, saved: true));\n      if (direct != null) return nationalOnly();\n      rethrow;\n    }\n  }\n}\n",
-    "sha256": "6d6ef85ac0b8a356ec6a107cf7f78d497a8b2c36ce4e0f9edf82311a89ab091c",
+    "content": "import 'dart:async';\nimport 'dart:convert';\nimport 'package:http/http.dart' as http;\nimport 'official_weather_feed.dart';\nimport 'official_bulletin_source.dart';\n\nconst officialCountryNames = {'AG': 'Antigua and Barbuda'};\n\n/// A public source snapshot is a fast first read; its original source clocks\n/// and country identity remain authoritative, including during an outage.\nclass PublishedOfficialDashboard {\n  PublishedOfficialDashboard._(this.country, this.publishedAt, this.weather, this.alerts);\n  final String country;\n  final DateTime publishedAt;\n  final OfficialWeatherReport weather;\n  final Map<String, dynamic> alerts;\n\n  factory PublishedOfficialDashboard.fromJson(Map<String, dynamic> data,\n      {required String country, required DateTime now}) {\n    if (!officialCountryNames.containsKey(country) || data['schema_version'] != 1 ||\n        data['country_code'] != country || data['country_name'] != officialCountryNames[country]) {\n      throw const FormatException('Official bulletin country mismatch');\n    }\n    final published = DateTime.tryParse(data['published_at']?.toString() ?? '')?.toUtc();\n    if (published == null || published.difference(now) > const Duration(minutes: 2) ||\n        now.difference(published) > const Duration(hours: 48)) {\n      throw const FormatException('Invalid bulletin publication clock');\n    }\n    final rawWeather = data['weather'];\n    final rawAlerts = data['alerts'];\n    if (rawWeather is! Map<String, dynamic> || rawAlerts is! Map<String, dynamic> ||\n        rawWeather['country_code'] != country || rawAlerts['country_code'] != country ||\n        rawAlerts['checked'] is! Map || (rawAlerts['checked'] as Map).isEmpty ||\n        rawAlerts['alerts'] is! List ||\n        (rawAlerts['alerts'] as List).any((value) => value is! String || value.trim().isEmpty) ||\n        !const ['ready', 'partial', 'unavailable'].contains(rawAlerts['status'])) {\n      throw const FormatException('Incomplete official country snapshot');\n    }\n    final weather = OfficialWeatherReport.fromJson(rawWeather);\n    if (!weather.isValidAt(now)) throw const FormatException('Official bulletin is outside validity');\n    return PublishedOfficialDashboard._(country, published, weather,\n        Map.unmodifiable(rawAlerts));\n  }\n\n  bool isFreshAt(DateTime now) {\n    final checked = weather.checkedAt;\n    return now.difference(publishedAt) < const Duration(minutes: 5) &&\n        checked != null && now.difference(checked) < const Duration(minutes: 10) &&\n        checked.difference(now) <= const Duration(minutes: 2) && !weather.serverSaved;\n  }\n\n  OfficialWeatherReport savedWeather() => OfficialWeatherReport.fromJson({\n    ...weather.json, 'stale': true,\n  });\n\n  Map<String, dynamic> alertsAt(DateTime now, {bool saved = false}) {\n    final checked = alerts['checked'] as Map;\n    var stale = saved;\n    final checks = <String, dynamic>{};\n    for (final entry in checked.entries) {\n      if (entry.value is! Map) { stale = true; continue; }\n      final value = Map<String, dynamic>.from(entry.value as Map);\n      final stamp = DateTime.tryParse(value['checked_at']?.toString() ?? '')?.toUtc();\n      final limit = DateTime.tryParse(value['fresh_until']?.toString() ?? '')?.toUtc();\n      if (saved || value['cached'] == true ||\n          !const ['active', 'inactive'].contains(value['state']) ||\n          stamp == null || now.difference(stamp) > const Duration(minutes: 10) ||\n          stamp.difference(now) > const Duration(minutes: 2) ||\n          limit != null && !now.isBefore(limit)) {\n        stale = true;\n        value['cached'] = true;\n        value['state'] = 'unknown';\n        value['active'] = false;\n      }\n      checks[entry.key.toString()] = value;\n    }\n    final verified = checks.values.where((value) => value is Map &&\n        value['state'] != 'unknown' && value['cached'] != true).length;\n    return {...alerts, 'checked': checks,\n      'coverage': {'sources_total': checks.length, 'sources_verified': verified,\n        'sources_unknown': checks.length - verified},\n      if (stale) 'status': 'partial', 'snapshot_saved': stale,\n    };\n  }\n}\n\n/// Weather and alerts share one small country snapshot request. A slow alert\n/// source never blocks the separate weather response or dashboard rendering.\nclass OfficialDashboardClient {\n  OfficialDashboardClient(this.client, {DateTime Function()? clock,\n      this.checkMetOffice = true, Future<void> Function(Duration)? pause})\n      : clock = clock ?? DateTime.now,\n        pause = pause ?? Future<void>.delayed;\n  final http.Client client;\n  final DateTime Function() clock;\n  final bool checkMetOffice;\n  final Future<void> Function(Duration) pause;\n  final _directPending = <String, Future<OfficialWeatherReport?>>{};\n  final _directRecent = <String, OfficialWeatherReport?>{};\n  final _directRequested = <String, DateTime>{};\n  final _pending = <String, Future<PublishedOfficialDashboard?>>{};\n  final _recent = <String, PublishedOfficialDashboard?>{};\n  final _requested = <String, DateTime>{};\n  final _etags = <String, String>{};\n  final _bodies = <String, Map<String, dynamic>>{};\n\n  void requestFresh(String country) {\n    _country(country);\n    _directRequested.remove(country);\n    _requested.remove(country);\n  }\n\n  void _country(String code) {\n    if (!officialCountryNames.containsKey(code)) {\n      throw const FormatException('No official provider for selected country');\n    }\n  }\n\n  Future<OfficialWeatherReport?> _direct(String country) {\n    _country(country);\n    if (!checkMetOffice) return Future.value(null);\n    final pending = _directPending[country];\n    if (pending != null) return pending;\n    final last = _directRequested[country], old = _directRecent[country];\n    if (last != null && clock().difference(last) < const Duration(seconds: 20)) {\n      return Future.value(old?.isValidAt(clock()) == true ? old : null);\n    }\n    final task = _readDirect(country);\n    _directPending[country] = task;\n    task.whenComplete(() => _directPending.remove(country));\n    return task;\n  }\n\n  Future<OfficialWeatherReport?> _readDirect(String country) async {\n    try {\n      for (var attempt = 0; attempt < 3; attempt++) {\n        try {\n          final uri = Uri.parse(metOfficeBulletinUrl).replace(queryParameters: {\n            'seapoint_check': '${clock().toUtc().millisecondsSinceEpoch}-$attempt',\n          });\n          final response = await client.get(uri, headers: {'Cache-Control': 'no-cache'})\n              .timeout(const Duration(seconds: 8));\n          if (response.statusCode != 200) {\n            if (!const [408, 429, 500, 502, 503, 504].contains(response.statusCode)) return null;\n            throw StateError('Official source temporarily unavailable');\n          }\n          final value = parseMetOfficeBulletin(utf8.decode(response.bodyBytes, allowMalformed: true), clock());\n          final old = _directRecent[country];\n          if (old != null && old.isValidAt(clock()) && value.issuedAt.isBefore(old.issuedAt)) {\n            throw StateError('Official source returned an older issue');\n          }\n          _directRecent[country] = value;\n          return value;\n        } on FormatException {\n          return null;\n        } catch (_) {\n          if (attempt < 2) await pause(Duration(seconds: attempt + 1));\n        }\n      }\n      return null;\n    } finally {\n      _directRequested[country] = clock();\n    }\n  }\n\n  Future<http.Response> _server(String path) async {\n    for (var attempt = 0; attempt < 3; attempt++) {\n      try {\n        final response = await client.get(Uri.parse(\n            'https://seapoint-backend.onrender.com/$path'))\n            .timeout(const Duration(seconds: 12));\n        if (const [202, 502, 504].contains(response.statusCode)) {\n          throw TimeoutException('Official service is starting');\n        }\n        return response;\n      } on TimeoutException {\n        if (attempt == 2) rethrow;\n      } on http.ClientException {\n        if (attempt == 2) rethrow;\n      }\n      await pause(const Duration(seconds: 2));\n    }\n    throw StateError('Official service did not finish');\n  }\n\n  Future<PublishedOfficialDashboard?> _snapshot(String country) {\n    _country(country);\n    final pending = _pending[country];\n    if (pending != null) return pending;\n    final last = _requested[country];\n    if (last != null && clock().difference(last) < const Duration(seconds: 20)) {\n      final old = _recent[country];\n      return Future.value(old != null && old.weather.isValidAt(clock()) ? old : null);\n    }\n    final task = _readSnapshot(country);\n    _pending[country] = task;\n    task.whenComplete(() => _pending.remove(country));\n    return task;\n  }\n\n  Future<PublishedOfficialDashboard?> _readSnapshot(String country) async {\n    try {\n      final now = clock().toUtc();\n      final uri = Uri.parse('https://raw.githubusercontent.com/ajecv27/seapoint-backend/'\n          'weather-data/$country/latest.json').replace(queryParameters: {\n        'v': '${now.millisecondsSinceEpoch ~/ 60000}',\n      });\n      final response = await client.get(uri, headers: {\n        if (_etags[country] != null) 'If-None-Match': _etags[country]!,\n      }).timeout(const Duration(seconds: 5));\n      Map<String, dynamic>? data;\n      if (response.statusCode == 304) {\n        data = _bodies[country];\n      } else if (response.statusCode == 200) {\n        final decoded = jsonDecode(response.body);\n        if (decoded is Map<String, dynamic>) data = decoded;\n      }\n      if (data == null) throw const FormatException('Published bulletin unavailable');\n      final value = PublishedOfficialDashboard.fromJson(data, country: country, now: clock().toUtc());\n      final old = _recent[country];\n      if (old != null && old.weather.isValidAt(clock()) &&\n          (value.publishedAt.isBefore(old.publishedAt) ||\n           value.weather.issuedAt.isBefore(old.weather.issuedAt))) {\n        return old;\n      }\n      _recent[country] = value;\n      _bodies[country] = data;\n      final etag = response.headers['etag'];\n      if (etag != null) _etags[country] = etag;\n      return value;\n    } catch (_) {\n      // Revalidate retained source validity, never the time of this failed read.\n      final old = _recent[country];\n      return old != null && old.weather.isValidAt(clock()) ? old : null;\n    } finally {\n      _requested[country] = clock();\n    }\n  }\n\n  Future<OfficialWeatherReport> weather(String country,\n      {void Function(OfficialWeatherReport)? onSaved}) async {\n    final direct = await _direct(country);\n    if (direct != null) return direct;\n    final snapshot = await _snapshot(country);\n    if (snapshot != null && snapshot.isFreshAt(clock())) return snapshot.weather;\n    if (snapshot != null) onSaved?.call(snapshot.savedWeather());\n    try {\n      for (var attempt = 0; attempt < 5; attempt++) {\n        final response = await _server('official-weather');\n        final data = jsonDecode(response.body) as Map<String, dynamic>;\n        if (data['updating'] == true && attempt < 4) {\n          await pause(const Duration(seconds: 2));\n          continue;\n        }\n        if (response.statusCode != 200 && response.statusCode != 503) {\n          throw StateError('Official weather HTTP ${response.statusCode}');\n        }\n        final report = OfficialWeatherReport.fromJson(\n            data);\n        if (!report.isValidAt(clock())) throw const FormatException('Official weather expired');\n        return report;\n      }\n      throw StateError('Official bulletin still updating');\n    } catch (_) {\n      if (snapshot != null && snapshot.weather.isValidAt(clock())) return snapshot.savedWeather();\n      rethrow;\n    }\n  }\n\n  http.Response _alertResponse(PublishedOfficialDashboard snapshot, {bool saved = false}) {\n    final data = snapshot.alertsAt(clock(), saved: saved);\n    return http.Response(jsonEncode(data), 200, headers: {'content-type': 'application/json'});\n  }\n\n  Future<http.Response> alerts(String country,\n      {void Function(http.Response)? onSaved}) async {\n    final direct = await _direct(country);\n    http.Response withNational(http.Response response) => direct == null ? response : http.Response(\n        jsonEncode(mergeNationalMarineAlerts(direct, jsonDecode(response.body) as Map<String, dynamic>)),\n        200, headers: {'content-type': 'application/json'});\n    http.Response nationalOnly() => http.Response(jsonEncode(mergeNationalMarineAlerts(direct!, {})),\n        200, headers: {'content-type': 'application/json'});\n    if (direct != null) onSaved?.call(nationalOnly());\n    final snapshot = await _snapshot(country);\n    // Bulletin freshness cannot establish alert coverage: CAP and other\n    // products have their own validity limits and can fail independently.\n    if (snapshot != null && snapshot.isFreshAt(clock())) {\n      final response = _alertResponse(snapshot);\n      final coverage = jsonDecode(response.body) as Map<String, dynamic>;\n      if (coverage['status'] == 'ready' && coverage['snapshot_saved'] != true) {\n        return withNational(response);\n      }\n    }\n    if (snapshot != null) onSaved?.call(withNational(_alertResponse(snapshot, saved: true)));\n    try {\n      final response = await _server('alerts');\n      final data = jsonDecode(response.body);\n      if (!const [200, 503].contains(response.statusCode) || data is! Map ||\n          data['alerts'] is! List || data['checked'] is! Map || (data['checked'] as Map).isEmpty ||\n          !const ['ready', 'partial', 'unavailable'].contains(data['status'])) {\n        throw const FormatException('Official alert coverage is unavailable');\n      }\n      return withNational(response);\n    } catch (_) {\n      if (snapshot != null) return withNational(_alertResponse(snapshot, saved: true));\n      if (direct != null) return nationalOnly();\n      rethrow;\n    }\n  }\n}\n",
+    "sha256": "ace3e3b2df1fe1aa196466c777f7207bd067c8b7236b54f2a383cca85fb5e865",
     "previous_sha256": [
       "8bf0dc19825ca2cc526f4c919d3a8ef1b3f0ebba808270c14cd476e5ac3dd747",
-      "8bac01e1f6567c514f76e1481f966b928cdc057b0056472291cfb4301b184dcc"
+      "8bac01e1f6567c514f76e1481f966b928cdc057b0056472291cfb4301b184dcc",
+      "6d6ef85ac0b8a356ec6a107cf7f78d497a8b2c36ce4e0f9edf82311a89ab091c"
     ]
   },
   {

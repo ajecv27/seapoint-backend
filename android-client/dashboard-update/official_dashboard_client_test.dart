@@ -25,6 +25,43 @@ Map<String, dynamic> snapshot(DateTime now, {Duration age = Duration.zero}) {
 }
 
 void main() {
+  for (final issue in ['incomplete', 'expired', 'cached', 'unknown']) {
+    test('fresh weather with $issue alert checks refreshes live coverage', () async {
+      final now = DateTime.utc(2026, 12, 12, 15);
+      final body = snapshot(now);
+      body['alerts']['alerts'] = [];
+      body['alerts']['checked']['bulletin:marine']['state'] = 'inactive';
+      body['alerts']['checked']['bulletin:marine']['alerts'] = [];
+      if (issue != 'incomplete') {
+        body['alerts']['checked']['cap:feed'] = {
+          'state': issue == 'unknown' ? 'unknown' : 'inactive',
+          'cached': issue == 'cached',
+          'alerts': [], 'checked_at': now.toIso8601String(),
+          'fresh_until': now.add(Duration(minutes: issue == 'expired' ? -1 : 5)).toIso8601String(),
+        };
+      } else {
+        body['alerts']['status'] = 'partial';
+      }
+      var liveReads = 0;
+      final client = OfficialDashboardClient(MockClient((request) async {
+        if (request.url.host == 'raw.githubusercontent.com') {
+          return http.Response(jsonEncode(body), 200);
+        }
+        liveReads++;
+        return http.Response(jsonEncode({
+          'status': 'ready', 'alerts': [], 'checked_at': now.toIso8601String(),
+          'checked': {'cap:feed': {'state': 'inactive', 'alerts': [],
+            'checked_at': now.toIso8601String(),
+            'fresh_until': now.add(const Duration(minutes: 5)).toIso8601String()}},
+        }), 200);
+      }), clock: () => now, checkMetOffice: false);
+      final alerts = jsonDecode((await client.alerts('AG')).body) as Map;
+      expect(liveReads, 1);
+      expect(alerts['status'], 'ready');
+      expect(alerts['alerts'], isEmpty);
+      expect(alerts['snapshot_saved'], isNot(true));
+    });
+  }
   test('a fresh public snapshot paints both cards without waking the server', () async {
     final now = DateTime.utc(2026, 12, 2, 14);
     final requests = <Uri>[];

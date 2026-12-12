@@ -46,6 +46,18 @@ times. The snapshot publisher waits for those bounded retries before deciding
 whether publication is possible. Its five-minute GitHub schedule remains a backup;
 GitHub scheduling is best effort and is not the phone's source of truth.
 
+## Independent alert verification
+
+A recent bulletin is not proof that every alert check is recent. The client
+rechecks the live alert service when a snapshot is partial, contains cached or
+unknown checks, or has passed any source freshness limit. Verified empty coverage
+shows “No active alerts.” An unverified empty saved report offers “Check official
+alerts” and keeps the source details available; it never becomes an all-clear.
+
+The updater accepts the previous published helper and alert-report versions,
+including an already installed December 4 update. Rebuild and run the phone app
+once after applying this revision.
+
 ## Install
 
 Run the pinned `android-client/dashboard-cleanup-update.ps1` from the reviewed

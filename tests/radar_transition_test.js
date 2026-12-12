@@ -18,7 +18,7 @@ function scenario(change={},options={}){
   loaded:new Map([[a,first],[b,second]]),visibleLayers:new Set(),forecastMeta:{bounds:a.bounds},lastDetail:'',forecastState:'ready',motionWanted:null,
   key:f=>f,provider:f=>f.provider||'noaa-gfs',validForecastFrame:()=>true,format:String,observationEnd:()=>-Infinity,
   $:id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);},
-  hideRainMotion(){},setMapStatus(value){context.status=value;},legend(){},
+  prefetchFollowingMotion(){},hideRainMotion(){},setMapStatus(value){context.status=value;},legend(){},
   renderMotionPair(){motionCalls++;return !!options.gpu;},
   map:{getBounds:()=>({})},L:{latLngBounds:()=>({intersects:()=>true}),DomUtil:{toFront(element){stack.push(element);}}}};
  vm.createContext(context);vm.runInContext(sameSource+'\n'+render,context);
