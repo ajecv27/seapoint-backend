@@ -62,7 +62,9 @@ class PublishedOfficialDashboard {
       final value = Map<String, dynamic>.from(entry.value as Map);
       final stamp = DateTime.tryParse(value['checked_at']?.toString() ?? '')?.toUtc();
       final limit = DateTime.tryParse(value['fresh_until']?.toString() ?? '')?.toUtc();
-      if (saved || stamp == null || now.difference(stamp) > const Duration(minutes: 10) ||
+      if (saved || value['cached'] == true ||
+          !const ['active', 'inactive'].contains(value['state']) ||
+          stamp == null || now.difference(stamp) > const Duration(minutes: 10) ||
           stamp.difference(now) > const Duration(minutes: 2) ||
           limit != null && !now.isBefore(limit)) {
         stale = true;
@@ -280,7 +282,15 @@ class OfficialDashboardClient {
         200, headers: {'content-type': 'application/json'});
     if (direct != null) onSaved?.call(nationalOnly());
     final snapshot = await _snapshot(country);
-    if (snapshot != null && snapshot.isFreshAt(clock())) return withNational(_alertResponse(snapshot));
+    // Bulletin freshness cannot establish alert coverage: CAP and other
+    // products have their own validity limits and can fail independently.
+    if (snapshot != null && snapshot.isFreshAt(clock())) {
+      final response = _alertResponse(snapshot);
+      final coverage = jsonDecode(response.body) as Map<String, dynamic>;
+      if (coverage['status'] == 'ready' && coverage['snapshot_saved'] != true) {
+        return withNational(response);
+      }
+    }
     if (snapshot != null) onSaved?.call(withNational(_alertResponse(snapshot, saved: true)));
     try {
       final response = await _server('alerts');
