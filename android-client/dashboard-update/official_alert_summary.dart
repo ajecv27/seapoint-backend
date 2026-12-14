@@ -42,7 +42,11 @@ class OfficialAlertSummary extends StatelessWidget {
         if (notice.isNotEmpty) ...[
           Text(
             'Marine: $notice',
-            style: const TextStyle(fontSize: 12, height: 1.3),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.3,
+              color: Theme.of(context).colorScheme.error,
+            ),
           ),
           const SizedBox(height: 5),
         ],
