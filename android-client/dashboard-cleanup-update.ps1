@@ -1107,17 +1107,57 @@ $definitionJson = @'
     "path": "lib/official_weather_card.dart",
     "backup_name": "official_weather_card.dart",
     "before_sha256": "d8f73b3730911f0ed08f8ba4744332388bad462ea107ce726c19827b7a6c4c3b",
-    "after_sha256": "51e72198b4ef620a65f959ac21d5c540175147295507672c99663f2b4fd9cb83",
+    "after_sha256": "897d7c5e7fbb4e89bc3958ddf0ad385bddf1b6a0b96b0d922f2f114d90c070d5",
     "patches": [
+      {
+        "start": 40,
+        "length": 0,
+        "replacement": "import 'official_alert_summary.dart';\n"
+      },
       {
         "start": 119,
         "length": 82,
         "replacement": "/// Source timing and cache diagnostics stay in the source details tooltip.\n"
       },
       {
+        "start": 2138,
+        "length": 604,
+        "replacement": "              OfficialAlertSummary(\n                warningStatus: warningStatus,\n                hasActiveWarnings: hasActiveWarnings,\n                marineNotice: marineNotice,\n"
+      },
+      {
+        "start": 2759,
+        "length": 267,
+        "replacement": ""
+      },
+      {
         "start": 3561,
         "length": 232,
         "replacement": ""
+      }
+    ],
+    "alternate_versions": [
+      {
+        "path": "lib/official_weather_card.dart",
+        "backup_name": "official_weather_card.dart",
+        "before_sha256": "51e72198b4ef620a65f959ac21d5c540175147295507672c99663f2b4fd9cb83",
+        "after_sha256": "897d7c5e7fbb4e89bc3958ddf0ad385bddf1b6a0b96b0d922f2f114d90c070d5",
+        "patches": [
+          {
+            "start": 40,
+            "length": 0,
+            "replacement": "import 'official_alert_summary.dart';\n"
+          },
+          {
+            "start": 2132,
+            "length": 604,
+            "replacement": "              OfficialAlertSummary(\n                warningStatus: warningStatus,\n                hasActiveWarnings: hasActiveWarnings,\n                marineNotice: marineNotice,\n"
+          },
+          {
+            "start": 2753,
+            "length": 267,
+            "replacement": ""
+          }
+        ]
       }
     ]
   },
@@ -1126,12 +1166,18 @@ $definitionJson = @'
     "backup_name": "official_bulletin_source.dart",
     "content": "import 'dart:convert';\nimport 'official_weather_feed.dart';\nimport 'plain_weather_synopsis.dart';\n\nconst metOfficeBulletinUrl = 'https://www.antiguamet.com/Daily_FCast.html';\n\n/// Read the national forecast itself. Fetch time never replaces issue/expiry.\nOfficialWeatherReport parseMetOfficeBulletin(String html, DateTime checkedAt) {\n  if (utf8.encode(html).length > 512 * 1024) {\n    throw const FormatException('Official bulletin exceeds size limit');\n  }\n  var text = html.replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ' ')\n      .replaceAll(RegExp(r'<(script|style)\\b[^>]*>.*?</\\1\\s*>',\n          caseSensitive: false, dotAll: true), ' ')\n      .replaceAll(RegExp(r'<[^>]*>'), ' ');\n  text = text.replaceAllMapped(RegExp(r'&(#x[0-9a-f]+|#\\d+|nbsp|amp|deg|quot|apos|lt|gt);',\n      caseSensitive: false), (match) {\n    final value = match[1]!.toLowerCase();\n    if (value.startsWith('#')) {\n      final number = value.startsWith('#x') ? int.tryParse(value.substring(2), radix: 16)\n          : int.tryParse(value.substring(1));\n      return number != null && number > 0 && number <= 0x10ffff\n          ? String.fromCharCode(number) : ' ';\n    }\n    return const {'nbsp': ' ', 'amp': '&', 'deg': '\u00b0', 'quot': '\"',\n      'apos': \"'\", 'lt': '<', 'gt': '>'}[value]!;\n  }).replaceAll(RegExp(r'\\s+'), ' ').trim();\n  if (!RegExp(r'Antigua\\s*(?:&|and)\\s*Barbuda\\s+National\\s+Forecast',\n      caseSensitive: false).hasMatch(text)) {\n    throw const FormatException('Official country forecast heading missing');\n  }\n  final issued = RegExp(r'Forecast issued at\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\s*,?\\s*'\n      r'(AST|BOT|UTC|GMT)?\\s*on\\s*(\\d{1,2})/(\\d{1,2})/(20\\d{2})',\n      caseSensitive: false).firstMatch(text);\n  final valid = RegExp(r'Valid up to\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\s+'\n      r'(?:(?:today|tomorrow)\\s+)?(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\s+)?'\n      r'(\\d{1,2})(?:st|nd|rd|th)?\\s+([a-z]+)\\s+(20\\d{2})',\n      caseSensitive: false).firstMatch(text);\n  if (issued == null || valid == null) throw const FormatException('Official forecast times missing');\n  int hour(RegExpMatch m) {\n    final h = int.parse(m[1]!), minute = int.parse(m[2] ?? '0');\n    if (h < 1 || h > 12 || minute > 59) throw const FormatException('Invalid source time');\n    return h % 12 + (m[3]!.toLowerCase() == 'pm' ? 12 : 0);\n  }\n  DateTime date(int year, int month, int day, int h, int minute, bool local) {\n    final value = DateTime.utc(year, month, day, h, minute);\n    if (value.year != year || value.month != month || value.day != day) {\n      throw const FormatException('Invalid source date');\n    }\n    return local ? value.add(const Duration(hours: 4)) : value;\n  }\n  final issuedAt = date(int.parse(issued[7]!), int.parse(issued[6]!), int.parse(issued[5]!),\n      hour(issued), int.parse(issued[2] ?? '0'), !const ['UTC', 'GMT'].contains(issued[4]?.toUpperCase()));\n  const months = ['january','february','march','april','may','june','july','august',\n    'september','october','november','december'];\n  final month = months.indexOf(valid[5]!.toLowerCase()) + 1;\n  if (month == 0) throw const FormatException('Invalid source month');\n  final validUntil = date(int.parse(valid[6]!), month, int.parse(valid[4]!),\n      hour(valid), int.parse(valid[2] ?? '0'), true);\n  String section(String heading) {\n    final match = RegExp('\\\\b$heading\\\\s*:\\\\s*(.*?)'\n        r'(?=\\b(?:Weather\\s+(?:today|tonight|tomorrow)|Winds|Seas|Rainfall[^:]{0,80}|'\n        r'Sunrise\\s+tomorrow|Sunset\\s+(?:today|tomorrow))\\s*:|Forecast issued at|$)',\n        caseSensitive: false).firstMatch(text);\n    return (match?[1] ?? '').trim();\n  }\n  final synopsis = section('Synopsis');\n  if (synopsis.isEmpty || synopsis.length > 3000) throw const FormatException('Synopsis missing');\n  double temperature(String label) {\n    final m = RegExp('\\\\b$label\\\\s+(-?\\\\d+(?:\\\\.\\\\d+)?)\\\\s*(?:o|\u00b0)?\\\\s*C\\\\b',\n        caseSensitive: false).firstMatch(text);\n    if (m == null) throw const FormatException('Official temperature missing');\n    final value = double.parse(m[1]!);\n    if (value < -20 || value > 60) throw const FormatException('Official temperature invalid');\n    return value;\n  }\n  final seas = section('Seas');\n  final notice = seas.split(RegExp(r'(?<=[.!?])\\s+')).where((s) =>\n      RegExp(r'\\bsmall\\s+craft\\b', caseSensitive: false).hasMatch(s)).join(' ');\n  final report = OfficialWeatherReport.fromJson({\n    'country_code': 'AG', 'source_url': metOfficeBulletinUrl, 'status': 'ready',\n    'stale': false, 'is_current': true, 'checked_at': checkedAt.toUtc().toIso8601String(),\n    'fetched_at': checkedAt.toUtc().toIso8601String(), 'direct_source': true,\n    'forecast': {'issued_at': issuedAt.toIso8601String(), 'valid_until': validUntil.toIso8601String(),\n      'synopsis': plainWeatherSynopsis(synopsis), 'source_synopsis': synopsis,\n      'synopsis_style': 'plain_language', 'high_c': temperature('High'), 'low_c': temperature('Low'),\n      'marine_notice': notice, 'seas': seas, 'winds': section('Winds'),\n      'weather_today': section(r'Weather\\s+today'), 'weather_tonight': section(r'Weather\\s+tonight')},\n  });\n  if (!report.isValidAt(checkedAt)) throw const FormatException('Official bulletin outside validity');\n  return report;\n}\n\n/// National marine declarations supplement other official alert products.\n/// Their absence alone never establishes a complete \"No alerts\" check.\nMap<String, dynamic> mergeNationalMarineAlerts(OfficialWeatherReport report,\n    Map<String, dynamic> other) {\n  final checks = Map<String, dynamic>.from(other['checked'] is Map ? other['checked'] as Map : {});\n  final previous = checks['bulletin:marine'];\n  final previousIssue = previous is Map ? DateTime.tryParse(previous['issued']?.toString() ?? '') : null;\n  if (previousIssue != null && previousIssue.isAfter(report.issuedAt)) return other;\n  final names = <String>[];\n  for (final type in ['Advisory', 'Warning']) {\n    final declared = report.marineNotice.split(RegExp(r'(?<=[.!?])\\s+')).any((sentence) =>\n      !RegExp(r'\\b(?:no|not|without|cancelled|canceled|discontinued|lifted)\\b',\n          caseSensitive: false).hasMatch(sentence) &&\n      RegExp('\\\\bsmall\\\\s+craft\\\\s+$type\\\\s+(?:remains?|is|continues?)\\\\s+'\n        r'(?:in\\s+(?:effect|force)|active)\\b', caseSensitive: false).hasMatch(sentence));\n    if (declared) {\n      names.add('Small Craft $type');\n    }\n  }\n  final sources = Map<String, dynamic>.from(other['alert_sources'] is Map ? other['alert_sources'] as Map : {});\n  final oldNational = previous is Map && previous['alerts'] is List ? previous['alerts'] as List : [];\n  final combined = <String>{\n    ...((other['alerts'] is List ? other['alerts'] as List : []).whereType<String>().where((name) =>\n      sources[name] != 'bulletin:marine' && !(sources[name] == null && oldNational.contains(name)))),\n    ...checks.entries.where((entry) => entry.key != 'bulletin:marine' && entry.value is Map &&\n      (entry.value as Map)['state'] == 'active' && (entry.value as Map)['cached'] != true)\n      .expand((entry) => ((entry.value as Map)['alerts'] is List\n          ? (entry.value as Map)['alerts'] as List : []).whereType<String>()), ...names};\n  final stamp = report.checkedAt!.toIso8601String();\n  checks['bulletin:marine'] = {'state': names.isEmpty ? 'inactive' : 'active',\n    'active': names.isNotEmpty, 'alerts': names, 'url': metOfficeBulletinUrl,\n    'issued': report.issuedAt.toIso8601String(), 'fresh_until': report.validUntil.toIso8601String(),\n    'bulletin_valid_until': report.validUntil.toIso8601String(), 'checked_at': stamp,\n    'reason': 'national_marine_declaration'};\n  final links = Map<String, dynamic>.from(other['links'] is Map ? other['links'] as Map : {});\n  for (final name in names) {sources[name] = 'bulletin:marine'; links[name] = metOfficeBulletinUrl;}\n  final otherStamp = DateTime.tryParse(other['checked_at']?.toString() ?? '');\n  final verified = checks.values.where((v) => v is Map && v['state'] != 'unknown' && v['cached'] != true).length;\n  return {...other, 'country_code': 'AG', 'alerts': combined.toList(),\n    'links': links, 'alert_sources': sources, 'checked': checks,\n    'status': other['status'] == 'ready' && other['checked'] is Map &&\n        (other['checked'] as Map).isNotEmpty ? 'ready' : 'partial',\n    'checked_at': otherStamp != null && otherStamp.isAfter(report.checkedAt!)\n        ? other['checked_at'] : stamp,\n    'coverage': {'sources_total': checks.length, 'sources_verified': verified,\n      'sources_unknown': checks.length - verified},\n  };\n}\n",
     "sha256": "8a369e805ed426275617b0a8644f5152633e5cad96979008110806ee363d1677"
+  },
+  {
+    "path": "lib/official_alert_summary.dart",
+    "backup_name": "official_alert_summary.dart",
+    "content": "import 'package:flutter/material.dart';\n\n/// Actual official warning text and the current bulletin's marine declaration.\n/// Feed availability belongs in source details, not in the warning rows.\nclass OfficialAlertSummary extends StatelessWidget {\n  const OfficialAlertSummary({\n    super.key,\n    required this.warningStatus,\n    required this.hasActiveWarnings,\n    required this.marineNotice,\n  });\n\n  final String warningStatus;\n  final bool hasActiveWarnings;\n  final String marineNotice;\n\n  @override\n  Widget build(BuildContext context) {\n    final warnings = warningStatus.split(' \u00b7 ').first.trim();\n    final notice = marineNotice.trim();\n    return Column(\n      mainAxisSize: MainAxisSize.min,\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: [\n        if (hasActiveWarnings && warnings.isNotEmpty) ...[\n          Text.rich(\n            TextSpan(\n              children: [\n                const TextSpan(text: 'Alerts: '),\n                TextSpan(text: warnings),\n              ],\n            ),\n            style: TextStyle(\n              fontSize: 12,\n              height: 1.3,\n              color: Theme.of(context).colorScheme.error,\n              fontWeight: FontWeight.w600,\n            ),\n          ),\n          const SizedBox(height: 5),\n        ],\n        if (notice.isNotEmpty) ...[\n          Text(\n            'Marine: $notice',\n            style: const TextStyle(fontSize: 12, height: 1.3),\n          ),\n          const SizedBox(height: 5),\n        ],\n      ],\n    );\n  }\n}\n",
+    "sha256": "b0a7f8b99a81d852dd58b7dd19f8ad2bea5e5606b91bc9e643aac9ddc69c4ab1"
   }
 ]
 '@
 $parsedDefinitions = ConvertFrom-Json -InputObject $definitionJson
 $definitions = @($parsedDefinitions)
-if ($definitions.Count -ne 7) { throw 'Invalid update file list. No files changed.' }
+if ($definitions.Count -ne 8) { throw 'Invalid update file list. No files changed.' }
 
 function Get-SeaPointHash([byte[]]$bytes) {
     $sha = [Security.Cryptography.SHA256]::Create()

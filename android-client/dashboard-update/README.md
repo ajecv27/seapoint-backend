@@ -46,13 +46,26 @@ times. The snapshot publisher waits for those bounded retries before deciding
 whether publication is possible. Its five-minute GitHub schedule remains a backup;
 GitHub scheduling is best effort and is not the phone's source of truth.
 
+## Bulletin advisories on the card
+
+The Official Weather card shows the current bulletin's marine declaration even
+when other alert feeds cannot complete their checks. A bulletin saying “Small
+Craft and High Surf Advisories are in Effect” remains visible as written.
+Actual warnings from the other official feeds remain visible alongside it.
+
+Empty feed status messages such as “Unable to confirm alerts,” “Alerts not
+updated,” and “Check official alerts” are omitted from the card. An empty report
+also adds no all-clear row. Feed coverage and source timing remain in the source
+details tooltip. Bulletin validity and warning expiry checks are unchanged.
+
 ## Independent alert verification
 
 A recent bulletin is not proof that every alert check is recent. The client
 rechecks the live alert service when a snapshot is partial, contains cached or
 unknown checks, or has passed any source freshness limit. Verified empty coverage
-shows “No active alerts.” An unverified empty saved report offers “Check official
-alerts” and keeps the source details available; it never becomes an all-clear.
+is kept separate from an incomplete saved report. These internal statuses no
+longer produce a visible row when there is no warning. Source details remain
+available, and incomplete checks never become an all-clear.
 
 The updater accepts the previous published helper and alert-report versions,
 including an already installed December 4 update. Rebuild and run the phone app
@@ -72,7 +85,7 @@ the previous opening-refresh version and upgrades its synopsis helper safely.
 
 The updater combines the earlier compact dashboard/advisory fixes with this
 opening refresh. It accepts the reviewed base, compact, advisory and automatic
-bulletin versions. It checks all seven target files before writing, backs up
+bulletin versions. It checks all eight target files before writing, backs up
 originals, preserves text line endings/BOMs, rolls back failed writes, and supports
 repeat installation. Existing public helpers are upgraded only from reviewed
 hashes; unknown local changes stop the operation before edits.
