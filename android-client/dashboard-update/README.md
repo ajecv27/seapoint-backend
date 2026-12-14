@@ -52,6 +52,8 @@ The Official Weather card shows the current bulletin's marine declaration even
 when other alert feeds cannot complete their checks. A bulletin saying “Small
 Craft and High Surf Advisories are in Effect” remains visible as written.
 Actual warnings from the other official feeds remain visible alongside it.
+Both the Alerts row and the Marine advisory use red text to distinguish them
+from the synopsis.
 
 Empty feed status messages such as “Unable to confirm alerts,” “Alerts not
 updated,” and “Check official alerts” are omitted from the card. An empty report
