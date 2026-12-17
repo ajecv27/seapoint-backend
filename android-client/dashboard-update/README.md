@@ -60,6 +60,13 @@ updated,” and “Check official alerts” are omitted from the card. An empty 
 also adds no all-clear row. Feed coverage and source timing remain in the source
 details tooltip. Bulletin validity and warning expiry checks are unchanged.
 
+## Bulletin and alert links
+
+Opening Official Weather while alerts are active offers the Met Office daily
+bulletin first, followed by each alert's original link. Two island warnings
+therefore offer three links. A single warning offers both links; with no active
+alerts, the daily bulletin opens directly.
+
 ## Independent alert verification
 
 A recent bulletin is not proof that every alert check is recent. The client
