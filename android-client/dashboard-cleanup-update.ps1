@@ -9,12 +9,12 @@ $definitionJson = @'
     "path": "lib/main.dart",
     "backup_name": "main.dart",
     "before_sha256": "687fea30e3bae0b7159fc898d794d13f67ff83c6e865b004ef842f478550eac2",
-    "after_sha256": "976df3c04def7b016e8a269f7f755bb39c3db00521f65a3889fed80afe4d3fea",
+    "after_sha256": "ab203750f244d793447e0bf6405d45febd0166d04c427a72e0fdb9010509a6c2",
     "patches": [
       {
         "start": 531,
         "length": 0,
-        "replacement": "import 'official_dashboard_client.dart';\n"
+        "replacement": "import 'official_dashboard_client.dart';\nimport 'official_weather_links.dart';\n"
       },
       {
         "start": 2515,
@@ -237,6 +237,21 @@ $definitionJson = @'
         "replacement": "  }\n\n  bool _isOlderOfficialAlertReport(OfficialAlertFeed report) {\n    final previous = DateTime.tryParse(_officialAlertReport?.sourceMetadata['checked_at']?.toString() ?? '');\n    final incoming = DateTime.tryParse(report.sourceMetadata['checked_at']?.toString() ?? '');\n    return previous != null && incoming != null && incoming.isBefore(previous);\n"
       },
       {
+        "start": 50985,
+        "length": 350,
+        "replacement": ""
+      },
+      {
+        "start": 51361,
+        "length": 750,
+        "replacement": "    final url = await selectOfficialWeatherLink(\n      context,\n      alerts: List<String>.of(activeOfficialAlerts),\n      alertUrl: _officialAlertUrl,\n"
+      },
+      {
+        "start": 52118,
+        "length": 129,
+        "replacement": "    if (url != null) await launchUrl(Uri.parse(url));\n"
+      },
+      {
         "start": 70214,
         "length": 69,
         "replacement": "        _officialWeatherReport?.isValidAt(_officialNow) == true &&\n"
@@ -281,281 +296,13 @@ $definitionJson = @'
       {
         "path": "lib/main.dart",
         "backup_name": "main.dart",
-        "before_sha256": "58c52c8fb15e60d841a8b3936719a056ff3a63d47f949ceaa7438f5a5e9d3709",
-        "after_sha256": "976df3c04def7b016e8a269f7f755bb39c3db00521f65a3889fed80afe4d3fea",
-        "patches": [
-          {
-            "start": 531,
-            "length": 0,
-            "replacement": "import 'official_dashboard_client.dart';\n"
-          },
-          {
-            "start": 2515,
-            "length": 0,
-            "replacement": "  final String countryCode;\n"
-          },
-          {
-            "start": 2600,
-            "length": 0,
-            "replacement": "      {this.countryCode = 'AG'}\n"
-          },
-          {
-            "start": 2659,
-            "length": 58,
-            "replacement": "  const MarineDashboard({super.key, this.weatherClient, this.clock});\n"
-          },
-          {
-            "start": 2753,
-            "length": 0,
-            "replacement": "  final DateTime Function()? clock;\n"
-          },
-          {
-            "start": 7551,
-            "length": 0,
-            "replacement": "  DateTime get _officialNow => (widget.clock ?? DateTime.now)();\n  late final OfficialDashboardClient _officialDashboardClient = OfficialDashboardClient(\n      _httpClient, clock: () => _officialNow);\n  String get _officialCountryCode => _selectedLocation.countryCode;\n  String get _officialSynopsisPlace => _officialCountryCode == 'AG'\n      ? (_selectedArea == 'Barbuda' ? 'Barbuda' : 'Antigua')\n      : officialCountryNames[_officialCountryCode] ?? _selectedLocation.name;\n"
-          },
-          {
-            "start": 9428,
-            "length": 0,
-            "replacement": "  bool _refreshOfficialAgain = false;\n"
-          },
-          {
-            "start": 9855,
-            "length": 66,
-            "replacement": "  static const Duration _warningInterval = Duration(minutes: 1);\n"
-          },
-          {
-            "start": 9990,
-            "length": 78,
-            "replacement": "  static const Duration _officialTemperatureInterval = Duration(minutes: 1);\n"
-          },
-          {
-            "start": 10838,
-            "length": 32,
-            "replacement": "    final now = _officialNow;\n"
-          },
-          {
-            "start": 12289,
-            "length": 27,
-            "replacement": "      await _refreshAll(forceOfficial: true);\n"
-          },
-          {
-            "start": 12505,
-            "length": 21,
-            "replacement": "      _refreshAll(forceOfficial: true);\n"
-          },
-          {
-            "start": 12848,
-            "length": 100,
-            "replacement": "    final report = previous.validCachedAlertsAt(_officialNow, fallbackCheckedAt: _alertsChecked);\n"
-          },
-          {
-            "start": 13267,
-            "length": 57,
-            "replacement": "  Future<void> _refreshAll({bool force = false, bool forceOfficial = false}) async {\n"
-          },
-          {
-            "start": 13522,
-            "length": 29,
-            "replacement": "    if (_refreshing) {\n      if (force || forceOfficial) _refreshOfficialAgain = true;\n      return;\n    }\n"
-          },
-          {
-            "start": 13576,
-            "length": 0,
-            "replacement": "    if (force || forceOfficial) _officialDashboardClient.requestFresh(_officialCountryCode);\n"
-          },
-          {
-            "start": 13613,
-            "length": 32,
-            "replacement": "    final now = _officialNow;\n"
-          },
-          {
-            "start": 13646,
-            "length": 17,
-            "replacement": "    if (force || forceOfficial ||\n"
-          },
-          {
-            "start": 13856,
-            "length": 17,
-            "replacement": "    if (force || forceOfficial ||\n"
-          },
-          {
-            "start": 14066,
-            "length": 17,
-            "replacement": "    if (force || forceOfficial ||\n"
-          },
-          {
-            "start": 14557,
-            "length": 17,
-            "replacement": "    if (force || forceOfficial ||\n"
-          },
-          {
-            "start": 15067,
-            "length": 0,
-            "replacement": "      if (_refreshOfficialAgain && mounted) {\n        _refreshOfficialAgain = false;\n        unawaited(_refreshAll(forceOfficial: true));\n      }\n\n"
-          },
-          {
-            "start": 15178,
-            "length": 0,
-            "replacement": "    if (_officialCountryCode != 'AG') return;\n    final country = _officialCountryCode;\n"
-          },
-          {
-            "start": 16206,
-            "length": 121,
-            "replacement": "      if (!mounted || country != _officialCountryCode) return;\n      final restored = report.validCachedAlertsAt(_officialNow, fallbackCheckedAt: saved);\n      if (_officialAlertReport != null &&\n          (_isOlderOfficialAlertReport(restored) || restored.sourceMetadata['checked_at'] == null)) {\n        final merged = _officialAlertReport!.retainingUnverifiedAlerts(restored, now: _officialNow);\n        setState(() {\n          _officialAlertReport = merged;\n          activeOfficialAlerts = merged.alerts;\n          officialAlertStatus = merged.statusText();\n        });\n        return;\n      }\n"
-          },
-          {
-            "start": 16662,
-            "length": 70,
-            "replacement": "  Future<void> _storeOfficialAlerts(OfficialAlertFeed report, {String country = 'AG'}) async {\n    if (country != 'AG') return;\n"
-          },
-          {
-            "start": 17064,
-            "length": 111,
-            "replacement": "      await prefs.setInt('seapoint_official_alert_report_received_v2', _officialNow.millisecondsSinceEpoch);\n"
-          },
-          {
-            "start": 17431,
-            "length": 103,
-            "replacement": "        await prefs.setInt('seapoint_official_alerts_checked', _officialNow.millisecondsSinceEpoch);\n"
-          },
-          {
-            "start": 36330,
-            "length": 0,
-            "replacement": "    if (_officialCountryCode != 'AG') return;\n    final country = _officialCountryCode;\n"
-          },
-          {
-            "start": 36602,
-            "length": 28,
-            "replacement": "      if (!mounted || country != _officialCountryCode ||\n          _officialWeatherReport != null &&\n          !_officialWeatherSaved && !report.issuedAt.isAfter(_officialWeatherReport!.issuedAt)) {\n        return;\n      }\n"
-          },
-          {
-            "start": 37046,
-            "length": 0,
-            "replacement": "    final country = _officialCountryCode;\n"
-          },
-          {
-            "start": 37056,
-            "length": 451,
-            "replacement": "      final report = await _officialDashboardClient.weather(country, onSaved: (saved) {\n        if (!mounted || country != _officialCountryCode ||\n            !saved.isValidAt(_officialNow) ||\n            _officialWeatherReport != null && saved.issuedAt.isBefore(_officialWeatherReport!.issuedAt)) {\n          return;\n"
-          },
-          {
-            "start": 37517,
-            "length": 546,
-            "replacement": "        setState(() {\n          _officialWeatherReport = saved;\n          _officialWeatherSaved = true;\n          _officialOutlook = saved.synopsis;\n          _officialBulletinChecked = saved.checkedAt;\n          officialHighTempC = saved.highC;\n          officialLowTempC = saved.lowC;\n        });\n      });\n      if (!mounted || country != _officialCountryCode) return;\n      if (!report.isValidAt(_officialNow) ||\n          _officialWeatherReport != null && report.issuedAt.isBefore(_officialWeatherReport!.issuedAt)) {\n        throw const FormatException('Official bulletin is out of date');\n"
-          },
-          {
-            "start": 38071,
-            "length": 108,
-            "replacement": ""
-          },
-          {
-            "start": 38240,
-            "length": 53,
-            "replacement": "        _officialWeatherSaved = report.serverSaved;\n"
-          },
-          {
-            "start": 38745,
-            "length": 21,
-            "replacement": "      if (mounted && country == _officialCountryCode) {\n"
-          },
-          {
-            "start": 39138,
-            "length": 57,
-            "replacement": "      _officialNow, fallbackCheckedAt: _alertsChecked,\n"
-          },
-          {
-            "start": 39789,
-            "length": 0,
-            "replacement": "  Future<http.Response> _requestOfficialAlerts() async {\n    final country = _officialCountryCode;\n    for (var attempt = 0; attempt < 3; attempt++) {\n      try {\n        final response = await _officialDashboardClient.alerts(country, onSaved: (saved) {\n          if (!mounted || country != _officialCountryCode) return;\n          final report = parseOfficialAlertResponse(saved.statusCode, saved.body)\n              .validCachedAlertsAt(_officialNow)\n              .retainingUnverifiedAlerts(_officialAlertReport, now: _officialNow);\n          if (_isOlderOfficialAlertReport(report)) return;\n          setState(() {\n            _officialAlertReport = report;\n            _officialAlertsAreCached = true;\n            activeOfficialAlerts = report.alerts;\n            officialAlertStatus = report.statusText(cached: true);\n          });\n        });\n        if (!mounted ||\n            !const [202, 502, 504].contains(response.statusCode) ||\n            attempt == 2) {\n          return response;\n        }\n      } on TimeoutException {\n        if (!mounted || attempt == 2) {\n          rethrow;\n        }\n      }\n      await Future<void>.delayed(const Duration(seconds: 2));\n    }\n    throw StateError('Official alert refresh did not finish');\n  }\n\n"
-          },
-          {
-            "start": 39834,
-            "length": 0,
-            "replacement": "    final country = _officialCountryCode;\n"
-          },
-          {
-            "start": 40007,
-            "length": 171,
-            "replacement": "      final response = await _requestOfficialAlerts();\n      if (!mounted || country != _officialCountryCode) return;\n"
-          },
-          {
-            "start": 40412,
-            "length": 41,
-            "replacement": "      final receivedAt = _officialNow;\n"
-          },
-          {
-            "start": 40788,
-            "length": 0,
-            "replacement": "      if (_isOlderOfficialAlertReport(report)) return;\n"
-          },
-          {
-            "start": 40884,
-            "length": 42,
-            "replacement": "        _officialAlertsAreCached = report.sourceMetadata['snapshot_saved'] == true;\n"
-          },
-          {
-            "start": 41033,
-            "length": 42,
-            "replacement": "      await _storeOfficialAlerts(report, country: country);\n"
-          },
-          {
-            "start": 41140,
-            "length": 42,
-            "replacement": "      if (country == _officialCountryCode) _officialAlertRefreshUnavailable();\n"
-          },
-          {
-            "start": 41188,
-            "length": 0,
-            "replacement": "  }\n\n  bool _isOlderOfficialAlertReport(OfficialAlertFeed report) {\n    final previous = DateTime.tryParse(_officialAlertReport?.sourceMetadata['checked_at']?.toString() ?? '');\n    final incoming = DateTime.tryParse(report.sourceMetadata['checked_at']?.toString() ?? '');\n    return previous != null && incoming != null && incoming.isBefore(previous);\n"
-          },
-          {
-            "start": 70214,
-            "length": 69,
-            "replacement": "        _officialWeatherReport?.isValidAt(_officialNow) == true &&\n"
-          },
-          {
-            "start": 71833,
-            "length": 73,
-            "replacement": "    final officialCurrent = official?.isValidAt(_officialNow) == true;\n"
-          },
-          {
-            "start": 73805,
-            "length": 50,
-            "replacement": "                  bulletinStatus: '',\n"
-          },
-          {
-            "start": 73941,
-            "length": 56,
-            "replacement": "                  outlookText: _officialOutlook.isEmpty || !officialCurrent\n"
-          },
-          {
-            "start": 74051,
-            "length": 81,
-            "replacement": "                          ? 'Official forecast unavailable.'\n"
-          },
-          {
-            "start": 74202,
-            "length": 202,
-            "replacement": "                      : officialWeatherSynopsis(_officialOutlook, place: _officialSynopsisPlace),\n"
-          },
-          {
-            "start": 74482,
-            "length": 0,
-            "replacement": "                      '$bulletinStatus\\n'\n"
-          }
-        ]
-      },
-      {
-        "path": "lib/main.dart",
-        "backup_name": "main.dart",
         "before_sha256": "628a5d9cda63361ddfb6fed137146a24c1a5c021db26b3caa29d65a7ce273d63",
-        "after_sha256": "976df3c04def7b016e8a269f7f755bb39c3db00521f65a3889fed80afe4d3fea",
+        "after_sha256": "ab203750f244d793447e0bf6405d45febd0166d04c427a72e0fdb9010509a6c2",
         "patches": [
           {
             "start": 531,
             "length": 0,
-            "replacement": "import 'official_dashboard_client.dart';\n"
+            "replacement": "import 'official_dashboard_client.dart';\nimport 'official_weather_links.dart';\n"
           },
           {
             "start": 2515,
@@ -783,6 +530,21 @@ $definitionJson = @'
             "replacement": "  }\n\n  bool _isOlderOfficialAlertReport(OfficialAlertFeed report) {\n    final previous = DateTime.tryParse(_officialAlertReport?.sourceMetadata['checked_at']?.toString() ?? '');\n    final incoming = DateTime.tryParse(report.sourceMetadata['checked_at']?.toString() ?? '');\n    return previous != null && incoming != null && incoming.isBefore(previous);\n"
           },
           {
+            "start": 51567,
+            "length": 350,
+            "replacement": ""
+          },
+          {
+            "start": 51943,
+            "length": 750,
+            "replacement": "    final url = await selectOfficialWeatherLink(\n      context,\n      alerts: List<String>.of(activeOfficialAlerts),\n      alertUrl: _officialAlertUrl,\n"
+          },
+          {
+            "start": 52700,
+            "length": 129,
+            "replacement": "    if (url != null) await launchUrl(Uri.parse(url));\n"
+          },
+          {
             "start": 70796,
             "length": 69,
             "replacement": "        _officialWeatherReport?.isValidAt(_officialNow) == true &&\n"
@@ -823,8 +585,13 @@ $definitionJson = @'
         "path": "lib/main.dart",
         "backup_name": "main.dart",
         "before_sha256": "34e435338e2eb3f21975c5bae582c6475563df8f703a6703e5791291d3400170",
-        "after_sha256": "976df3c04def7b016e8a269f7f755bb39c3db00521f65a3889fed80afe4d3fea",
+        "after_sha256": "ab203750f244d793447e0bf6405d45febd0166d04c427a72e0fdb9010509a6c2",
         "patches": [
+          {
+            "start": 572,
+            "length": 0,
+            "replacement": "import 'official_weather_links.dart';\n"
+          },
           {
             "start": 10053,
             "length": 0,
@@ -866,6 +633,21 @@ $definitionJson = @'
             "replacement": "      if (!mounted || country != _officialCountryCode ||\n          _officialWeatherReport != null &&\n          !_officialWeatherSaved && !report.issuedAt.isAfter(_officialWeatherReport!.issuedAt)) {\n        return;\n      }\n"
           },
           {
+            "start": 53624,
+            "length": 350,
+            "replacement": ""
+          },
+          {
+            "start": 54000,
+            "length": 750,
+            "replacement": "    final url = await selectOfficialWeatherLink(\n      context,\n      alerts: List<String>.of(activeOfficialAlerts),\n      alertUrl: _officialAlertUrl,\n"
+          },
+          {
+            "start": 54757,
+            "length": 129,
+            "replacement": "    if (url != null) await launchUrl(Uri.parse(url));\n"
+          },
+          {
             "start": 76440,
             "length": 50,
             "replacement": "                  bulletinStatus: '',\n"
@@ -889,6 +671,317 @@ $definitionJson = @'
             "start": 77179,
             "length": 0,
             "replacement": "                      '$bulletinStatus\\n'\n"
+          }
+        ]
+      },
+      {
+        "path": "lib/main.dart",
+        "backup_name": "main.dart",
+        "before_sha256": "58c52c8fb15e60d841a8b3936719a056ff3a63d47f949ceaa7438f5a5e9d3709",
+        "after_sha256": "ab203750f244d793447e0bf6405d45febd0166d04c427a72e0fdb9010509a6c2",
+        "patches": [
+          {
+            "start": 531,
+            "length": 0,
+            "replacement": "import 'official_dashboard_client.dart';\nimport 'official_weather_links.dart';\n"
+          },
+          {
+            "start": 2515,
+            "length": 0,
+            "replacement": "  final String countryCode;\n"
+          },
+          {
+            "start": 2600,
+            "length": 0,
+            "replacement": "      {this.countryCode = 'AG'}\n"
+          },
+          {
+            "start": 2659,
+            "length": 58,
+            "replacement": "  const MarineDashboard({super.key, this.weatherClient, this.clock});\n"
+          },
+          {
+            "start": 2753,
+            "length": 0,
+            "replacement": "  final DateTime Function()? clock;\n"
+          },
+          {
+            "start": 7551,
+            "length": 0,
+            "replacement": "  DateTime get _officialNow => (widget.clock ?? DateTime.now)();\n  late final OfficialDashboardClient _officialDashboardClient = OfficialDashboardClient(\n      _httpClient, clock: () => _officialNow);\n  String get _officialCountryCode => _selectedLocation.countryCode;\n  String get _officialSynopsisPlace => _officialCountryCode == 'AG'\n      ? (_selectedArea == 'Barbuda' ? 'Barbuda' : 'Antigua')\n      : officialCountryNames[_officialCountryCode] ?? _selectedLocation.name;\n"
+          },
+          {
+            "start": 9428,
+            "length": 0,
+            "replacement": "  bool _refreshOfficialAgain = false;\n"
+          },
+          {
+            "start": 9855,
+            "length": 66,
+            "replacement": "  static const Duration _warningInterval = Duration(minutes: 1);\n"
+          },
+          {
+            "start": 9990,
+            "length": 78,
+            "replacement": "  static const Duration _officialTemperatureInterval = Duration(minutes: 1);\n"
+          },
+          {
+            "start": 10838,
+            "length": 32,
+            "replacement": "    final now = _officialNow;\n"
+          },
+          {
+            "start": 12289,
+            "length": 27,
+            "replacement": "      await _refreshAll(forceOfficial: true);\n"
+          },
+          {
+            "start": 12505,
+            "length": 21,
+            "replacement": "      _refreshAll(forceOfficial: true);\n"
+          },
+          {
+            "start": 12848,
+            "length": 100,
+            "replacement": "    final report = previous.validCachedAlertsAt(_officialNow, fallbackCheckedAt: _alertsChecked);\n"
+          },
+          {
+            "start": 13267,
+            "length": 57,
+            "replacement": "  Future<void> _refreshAll({bool force = false, bool forceOfficial = false}) async {\n"
+          },
+          {
+            "start": 13522,
+            "length": 29,
+            "replacement": "    if (_refreshing) {\n      if (force || forceOfficial) _refreshOfficialAgain = true;\n      return;\n    }\n"
+          },
+          {
+            "start": 13576,
+            "length": 0,
+            "replacement": "    if (force || forceOfficial) _officialDashboardClient.requestFresh(_officialCountryCode);\n"
+          },
+          {
+            "start": 13613,
+            "length": 32,
+            "replacement": "    final now = _officialNow;\n"
+          },
+          {
+            "start": 13646,
+            "length": 17,
+            "replacement": "    if (force || forceOfficial ||\n"
+          },
+          {
+            "start": 13856,
+            "length": 17,
+            "replacement": "    if (force || forceOfficial ||\n"
+          },
+          {
+            "start": 14066,
+            "length": 17,
+            "replacement": "    if (force || forceOfficial ||\n"
+          },
+          {
+            "start": 14557,
+            "length": 17,
+            "replacement": "    if (force || forceOfficial ||\n"
+          },
+          {
+            "start": 15067,
+            "length": 0,
+            "replacement": "      if (_refreshOfficialAgain && mounted) {\n        _refreshOfficialAgain = false;\n        unawaited(_refreshAll(forceOfficial: true));\n      }\n\n"
+          },
+          {
+            "start": 15178,
+            "length": 0,
+            "replacement": "    if (_officialCountryCode != 'AG') return;\n    final country = _officialCountryCode;\n"
+          },
+          {
+            "start": 16206,
+            "length": 121,
+            "replacement": "      if (!mounted || country != _officialCountryCode) return;\n      final restored = report.validCachedAlertsAt(_officialNow, fallbackCheckedAt: saved);\n      if (_officialAlertReport != null &&\n          (_isOlderOfficialAlertReport(restored) || restored.sourceMetadata['checked_at'] == null)) {\n        final merged = _officialAlertReport!.retainingUnverifiedAlerts(restored, now: _officialNow);\n        setState(() {\n          _officialAlertReport = merged;\n          activeOfficialAlerts = merged.alerts;\n          officialAlertStatus = merged.statusText();\n        });\n        return;\n      }\n"
+          },
+          {
+            "start": 16662,
+            "length": 70,
+            "replacement": "  Future<void> _storeOfficialAlerts(OfficialAlertFeed report, {String country = 'AG'}) async {\n    if (country != 'AG') return;\n"
+          },
+          {
+            "start": 17064,
+            "length": 111,
+            "replacement": "      await prefs.setInt('seapoint_official_alert_report_received_v2', _officialNow.millisecondsSinceEpoch);\n"
+          },
+          {
+            "start": 17431,
+            "length": 103,
+            "replacement": "        await prefs.setInt('seapoint_official_alerts_checked', _officialNow.millisecondsSinceEpoch);\n"
+          },
+          {
+            "start": 36330,
+            "length": 0,
+            "replacement": "    if (_officialCountryCode != 'AG') return;\n    final country = _officialCountryCode;\n"
+          },
+          {
+            "start": 36602,
+            "length": 28,
+            "replacement": "      if (!mounted || country != _officialCountryCode ||\n          _officialWeatherReport != null &&\n          !_officialWeatherSaved && !report.issuedAt.isAfter(_officialWeatherReport!.issuedAt)) {\n        return;\n      }\n"
+          },
+          {
+            "start": 37046,
+            "length": 0,
+            "replacement": "    final country = _officialCountryCode;\n"
+          },
+          {
+            "start": 37056,
+            "length": 451,
+            "replacement": "      final report = await _officialDashboardClient.weather(country, onSaved: (saved) {\n        if (!mounted || country != _officialCountryCode ||\n            !saved.isValidAt(_officialNow) ||\n            _officialWeatherReport != null && saved.issuedAt.isBefore(_officialWeatherReport!.issuedAt)) {\n          return;\n"
+          },
+          {
+            "start": 37517,
+            "length": 546,
+            "replacement": "        setState(() {\n          _officialWeatherReport = saved;\n          _officialWeatherSaved = true;\n          _officialOutlook = saved.synopsis;\n          _officialBulletinChecked = saved.checkedAt;\n          officialHighTempC = saved.highC;\n          officialLowTempC = saved.lowC;\n        });\n      });\n      if (!mounted || country != _officialCountryCode) return;\n      if (!report.isValidAt(_officialNow) ||\n          _officialWeatherReport != null && report.issuedAt.isBefore(_officialWeatherReport!.issuedAt)) {\n        throw const FormatException('Official bulletin is out of date');\n"
+          },
+          {
+            "start": 38071,
+            "length": 108,
+            "replacement": ""
+          },
+          {
+            "start": 38240,
+            "length": 53,
+            "replacement": "        _officialWeatherSaved = report.serverSaved;\n"
+          },
+          {
+            "start": 38745,
+            "length": 21,
+            "replacement": "      if (mounted && country == _officialCountryCode) {\n"
+          },
+          {
+            "start": 39138,
+            "length": 57,
+            "replacement": "      _officialNow, fallbackCheckedAt: _alertsChecked,\n"
+          },
+          {
+            "start": 39789,
+            "length": 0,
+            "replacement": "  Future<http.Response> _requestOfficialAlerts() async {\n    final country = _officialCountryCode;\n    for (var attempt = 0; attempt < 3; attempt++) {\n      try {\n        final response = await _officialDashboardClient.alerts(country, onSaved: (saved) {\n          if (!mounted || country != _officialCountryCode) return;\n          final report = parseOfficialAlertResponse(saved.statusCode, saved.body)\n              .validCachedAlertsAt(_officialNow)\n              .retainingUnverifiedAlerts(_officialAlertReport, now: _officialNow);\n          if (_isOlderOfficialAlertReport(report)) return;\n          setState(() {\n            _officialAlertReport = report;\n            _officialAlertsAreCached = true;\n            activeOfficialAlerts = report.alerts;\n            officialAlertStatus = report.statusText(cached: true);\n          });\n        });\n        if (!mounted ||\n            !const [202, 502, 504].contains(response.statusCode) ||\n            attempt == 2) {\n          return response;\n        }\n      } on TimeoutException {\n        if (!mounted || attempt == 2) {\n          rethrow;\n        }\n      }\n      await Future<void>.delayed(const Duration(seconds: 2));\n    }\n    throw StateError('Official alert refresh did not finish');\n  }\n\n"
+          },
+          {
+            "start": 39834,
+            "length": 0,
+            "replacement": "    final country = _officialCountryCode;\n"
+          },
+          {
+            "start": 40007,
+            "length": 171,
+            "replacement": "      final response = await _requestOfficialAlerts();\n      if (!mounted || country != _officialCountryCode) return;\n"
+          },
+          {
+            "start": 40412,
+            "length": 41,
+            "replacement": "      final receivedAt = _officialNow;\n"
+          },
+          {
+            "start": 40788,
+            "length": 0,
+            "replacement": "      if (_isOlderOfficialAlertReport(report)) return;\n"
+          },
+          {
+            "start": 40884,
+            "length": 42,
+            "replacement": "        _officialAlertsAreCached = report.sourceMetadata['snapshot_saved'] == true;\n"
+          },
+          {
+            "start": 41033,
+            "length": 42,
+            "replacement": "      await _storeOfficialAlerts(report, country: country);\n"
+          },
+          {
+            "start": 41140,
+            "length": 42,
+            "replacement": "      if (country == _officialCountryCode) _officialAlertRefreshUnavailable();\n"
+          },
+          {
+            "start": 41188,
+            "length": 0,
+            "replacement": "  }\n\n  bool _isOlderOfficialAlertReport(OfficialAlertFeed report) {\n    final previous = DateTime.tryParse(_officialAlertReport?.sourceMetadata['checked_at']?.toString() ?? '');\n    final incoming = DateTime.tryParse(report.sourceMetadata['checked_at']?.toString() ?? '');\n    return previous != null && incoming != null && incoming.isBefore(previous);\n"
+          },
+          {
+            "start": 50985,
+            "length": 350,
+            "replacement": ""
+          },
+          {
+            "start": 51361,
+            "length": 750,
+            "replacement": "    final url = await selectOfficialWeatherLink(\n      context,\n      alerts: List<String>.of(activeOfficialAlerts),\n      alertUrl: _officialAlertUrl,\n"
+          },
+          {
+            "start": 52118,
+            "length": 129,
+            "replacement": "    if (url != null) await launchUrl(Uri.parse(url));\n"
+          },
+          {
+            "start": 70214,
+            "length": 69,
+            "replacement": "        _officialWeatherReport?.isValidAt(_officialNow) == true &&\n"
+          },
+          {
+            "start": 71833,
+            "length": 73,
+            "replacement": "    final officialCurrent = official?.isValidAt(_officialNow) == true;\n"
+          },
+          {
+            "start": 73805,
+            "length": 50,
+            "replacement": "                  bulletinStatus: '',\n"
+          },
+          {
+            "start": 73941,
+            "length": 56,
+            "replacement": "                  outlookText: _officialOutlook.isEmpty || !officialCurrent\n"
+          },
+          {
+            "start": 74051,
+            "length": 81,
+            "replacement": "                          ? 'Official forecast unavailable.'\n"
+          },
+          {
+            "start": 74202,
+            "length": 202,
+            "replacement": "                      : officialWeatherSynopsis(_officialOutlook, place: _officialSynopsisPlace),\n"
+          },
+          {
+            "start": 74482,
+            "length": 0,
+            "replacement": "                      '$bulletinStatus\\n'\n"
+          }
+        ]
+      },
+      {
+        "path": "lib/main.dart",
+        "backup_name": "main.dart",
+        "before_sha256": "976df3c04def7b016e8a269f7f755bb39c3db00521f65a3889fed80afe4d3fea",
+        "after_sha256": "ab203750f244d793447e0bf6405d45febd0166d04c427a72e0fdb9010509a6c2",
+        "patches": [
+          {
+            "start": 572,
+            "length": 0,
+            "replacement": "import 'official_weather_links.dart';\n"
+          },
+          {
+            "start": 54619,
+            "length": 350,
+            "replacement": ""
+          },
+          {
+            "start": 54995,
+            "length": 750,
+            "replacement": "    final url = await selectOfficialWeatherLink(\n      context,\n      alerts: List<String>.of(activeOfficialAlerts),\n      alertUrl: _officialAlertUrl,\n"
+          },
+          {
+            "start": 55752,
+            "length": 129,
+            "replacement": "    if (url != null) await launchUrl(Uri.parse(url));\n"
           }
         ]
       }
@@ -1175,12 +1268,18 @@ $definitionJson = @'
     "previous_sha256": [
       "b0a7f8b99a81d852dd58b7dd19f8ad2bea5e5606b91bc9e643aac9ddc69c4ab1"
     ]
+  },
+  {
+    "path": "lib/official_weather_links.dart",
+    "backup_name": "official_weather_links.dart",
+    "content": "import 'package:flutter/material.dart';\n\nconst metOfficeBulletinUrl = 'https://www.antiguamet.com/Daily_FCast.html';\n\n/// Keep the daily bulletin reachable alongside every active alert product.\nFuture<String?> selectOfficialWeatherLink(\n  BuildContext context, {\n  required List<String> alerts,\n  required String Function(String alert) alertUrl,\n}) async {\n  if (alerts.isEmpty) return metOfficeBulletinUrl;\n  return showDialog<String>(\n    context: context,\n    builder: (dialogContext) => AlertDialog(\n      title: const Text('Official Weather'),\n      scrollable: true,\n      content: Column(\n        mainAxisSize: MainAxisSize.min,\n        children: [\n          ListTile(\n            title: const Text('Met Office bulletin'),\n            trailing: const Icon(Icons.open_in_new),\n            onTap: () => Navigator.pop(dialogContext, metOfficeBulletinUrl),\n          ),\n          for (final alert in alerts)\n            ListTile(\n              title: Text(alert),\n              trailing: const Icon(Icons.open_in_new),\n              onTap: () => Navigator.pop(dialogContext, alertUrl(alert)),\n            ),\n        ],\n      ),\n    ),\n  );\n}\n",
+    "sha256": "15afa1707377734b35c11041e601b74ccb94c7939441e6c4838a8d018643f99c"
   }
 ]
 '@
 $parsedDefinitions = ConvertFrom-Json -InputObject $definitionJson
 $definitions = @($parsedDefinitions)
-if ($definitions.Count -ne 8) { throw 'Invalid update file list. No files changed.' }
+if ($definitions.Count -ne 9) { throw 'Invalid update file list. No files changed.' }
 
 function Get-SeaPointHash([byte[]]$bytes) {
     $sha = [Security.Cryptography.SHA256]::Create()
