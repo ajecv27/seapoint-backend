@@ -29,6 +29,36 @@ function recoveryBudget(runs, now) {
   return null;
 }
 
+// A run's attempt count is lifetime history, not attempts within this window.
+// Read native attempt timestamps so hourly preventive refreshes cannot turn an
+// old manual retry into several new retries at its most recent start time.
+async function recoveryAttempts(github, owner, repo, runs, now) {
+  const attempts = [];
+  const add = stamp => {
+    if (!Number.isFinite(stamp)) throw new Error('Cannot verify radar recovery attempt time.');
+    if (now - stamp < 3 * HOUR) attempts.push({event: 'workflow_dispatch',
+      run_attempt: 1, created_at: new Date(stamp * 1000).toISOString()});
+  };
+  for (const run of runs) {
+    if (run.event === 'workflow_dispatch') add(Date.parse(run.created_at) / 1000);
+    if (attempts.length >= 3) break;
+    const latestStart = Date.parse(run.run_started_at) / 1000;
+    if (Number.isFinite(latestStart) && now - latestStart >= 3 * HOUR) continue;
+    for (let number = run.run_attempt || 1; number >= 2; number--) {
+      const {data} = await github.rest.actions.getWorkflowRunAttempt({owner, repo,
+        run_id: run.id, attempt_number: number});
+      if (data.id !== run.id || data.run_attempt !== number || data.head_branch !== 'main') {
+        throw new Error('Cannot verify radar recovery attempt identity.');
+      }
+      const stamp = Date.parse(data.run_started_at) / 1000;
+      add(stamp);
+      if (now - stamp >= 3 * HOUR || attempts.length >= 3) break;
+    }
+    if (attempts.length >= 3) break;
+  }
+  return attempts;
+}
+
 async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
                     log = console.log}) {
   if (!trustedEvent(context)) {
@@ -43,6 +73,12 @@ async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
     if (!decision.refresh) {
       try { await verifyImages(manifest, {fetcher, now}); }
       catch (_) { decision = {refresh: true, reason: 'public_forecast_images_unavailable'}; }
+      // Leave time for a build and CDN propagation before the unchanged
+      // three-hour freshness limit. The external hourly monitor invokes this
+      // same guarded check when GitHub's own schedule misses an event.
+      if (!decision.refresh && now - manifest.published_at >= HOUR) {
+        decision = {refresh: true, reason: 'preventive_refresh_due'};
+      }
     }
   } catch (_) {
     decision = {refresh: true, reason: 'public_forecast_unavailable'};
@@ -54,8 +90,9 @@ async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
   }
   const {owner, repo} = context.repo;
   const response = await github.rest.actions.listWorkflowRuns({owner, repo,
-    workflow_id: WORKFLOW, per_page: 50});
-  const active = response.data.workflow_runs.find(workflow => workflow.status !== 'completed');
+    workflow_id: WORKFLOW, branch: 'main', per_page: 100});
+  const runs = response.data.workflow_runs.filter(workflow => workflow.head_branch === 'main');
+  const active = runs.find(workflow => workflow.status !== 'completed');
   if (active) {
     const started = Date.parse(active.run_started_at || active.created_at) / 1000;
     if (Number.isFinite(started) && now - started > 45 * 60) {
@@ -65,7 +102,8 @@ async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
     log(JSON.stringify(result));
     return result;
   }
-  const budget = recoveryBudget(response.data.workflow_runs, now);
+  const attempts = await recoveryAttempts(github, owner, repo, runs, now);
+  const budget = recoveryBudget(attempts, now);
   if (budget === 'recovery_attempt_limit') {
     throw new Error('Radar recovery has exhausted three attempts in three hours. Previous publication retained.');
   }
@@ -80,4 +118,4 @@ async function run({github, context, fetcher = fetch, now = Date.now() / 1000,
   return result;
 }
 
-module.exports = {evaluatePublication, trustedEvent, recoveryBudget, run};
+module.exports = {evaluatePublication, trustedEvent, recoveryBudget, recoveryAttempts, run};

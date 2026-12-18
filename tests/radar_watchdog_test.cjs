@@ -1,19 +1,21 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {evaluatePublication, trustedEvent, recoveryBudget, run} = require('../.github/scripts/radar-watchdog.cjs');
+const {evaluatePublication, trustedEvent, recoveryBudget, recoveryAttempts, run} = require('../.github/scripts/radar-watchdog.cjs');
 const {NOW, HOUR, publication, fetchPublication} = require('./fixtures/public-radar.cjs');
 function context(eventName = 'schedule', overrides = {}) {
   return {eventName, repo: {owner: 'ajecv27', repo: 'seapoint-backend'},
     payload: {workflow_run: {name: 'Check hosted routing', conclusion: 'success', event: 'push', head_branch: 'main',
       head_repository: {full_name: 'ajecv27/seapoint-backend'}, ...overrides}}};
 }
-function fixture({stale = true, jobs = [], unavailable = false} = {}) {
+function fixture({stale = true, jobs = [], unavailable = false,
+                  publishedAge = stale ? 4 * HOUR : 15 * 60} = {}) {
   const [health, manifest] = publication();
-  if (stale) health.published_at = manifest.published_at = NOW - 4 * HOUR;
+  health.published_at = manifest.published_at = NOW - publishedAge;
   const dispatches = [], lists = [];
   const github = {rest: {actions: {
-    listWorkflowRuns: async args => {lists.push(args); return {data: {workflow_runs: jobs}};},
+    listWorkflowRuns: async args => {lists.push(args); return {data: {workflow_runs:
+      jobs.map(job => ({head_branch: 'main', ...job}))}};},
     createWorkflowDispatch: async args => {dispatches.push(args);},
   }}};
   const {fetcher: publicFetch} = fetchPublication(health, manifest);
@@ -136,4 +138,75 @@ test('missing public images trigger recovery even when metadata looks healthy', 
   f.fetcher = async url => url.includes('.png') ? new Response('', {status: 503}) : realFetch(url);
   assert.equal((await run(f)).reason, 'public_forecast_images_unavailable');
   assert.equal(f.dispatches.length, 1);
+});
+
+test('a verified one-hour-old forecast refreshes before the three-hour limit', async () => {
+  for (const age of [HOUR - 1, HOUR, 2 * HOUR]) {
+    const f = fixture({stale: false, publishedAge: age});
+    const result = await run(f);
+    assert.equal(result.action, age < HOUR ? 'skip' : 'dispatched');
+    if (age >= HOUR) assert.equal(result.reason, 'preventive_refresh_due');
+  }
+});
+
+test('a preventive refresh still respects active publishers and cooldown', async () => {
+  for (const [jobs, reason] of [
+    [[{id: 42, status: 'in_progress'}], 'publisher_already_active'],
+    [[{event: 'workflow_dispatch', status: 'completed', run_attempt: 1,
+       created_at: new Date((NOW - 60) * 1000).toISOString()}], 'recovery_cooldown'],
+  ]) {
+    const f = fixture({stale: false, publishedAge: HOUR, jobs});
+    assert.equal((await run(f)).reason, reason);
+    assert.equal(f.dispatches.length, 0);
+    assert.equal(f.lists[0].branch, 'main');
+  }
+});
+
+function retryFixture({times, event = 'schedule', created = NOW - 24 * HOUR} = {}) {
+  const run = {id: 70, head_branch: 'main', event, status: 'completed',
+    run_attempt: times.length + 1, created_at: new Date(created * 1000).toISOString(),
+    run_started_at: new Date(times.at(-1) * 1000).toISOString()};
+  const f = fixture({jobs: [run]});
+  f.github.rest.actions.getWorkflowRunAttempt = async ({run_id, attempt_number}) => ({data: {
+    id: run_id, head_branch: 'main', run_attempt: attempt_number,
+    run_started_at: new Date(times[attempt_number - 2] * 1000).toISOString(),
+  }});
+  return {...f, publisher: run};
+}
+
+test('lifetime manual retries outside three hours do not exhaust the rolling budget', async () => {
+  const f = retryFixture({times: [NOW - 8 * HOUR, NOW - 5 * HOUR, NOW - 20 * 60]});
+  const attempts = await recoveryAttempts(f.github, 'ajecv27', 'seapoint-backend', [f.publisher], NOW);
+  assert.equal(attempts.length, 1);
+  assert.equal(recoveryBudget(attempts, NOW), null);
+  assert.equal((await run(f)).action, 'dispatched');
+});
+
+test('three actual recent manual reruns still stop recovery', async () => {
+  const f = retryFixture({times: [NOW - 2 * HOUR, NOW - HOUR, NOW - 30 * 60]});
+  await assert.rejects(run(f), /three attempts/);
+  assert.equal(f.dispatches.length, 0);
+});
+
+test('manual reruns share cooldown and budget with dispatches, without double counting', async () => {
+  const f = retryFixture({times: [NOW - 60], event: 'workflow_dispatch', created: NOW - HOUR});
+  const attempts = await recoveryAttempts(f.github, 'ajecv27', 'seapoint-backend', [f.publisher], NOW);
+  assert.equal(attempts.length, 2);
+  assert.equal((await run(f)).reason, 'recovery_cooldown');
+  assert.equal(f.dispatches.length, 0);
+});
+
+test('unverifiable retry timestamps cannot authorize a build', async () => {
+  for (const data of [{id: 70, run_attempt: 2, head_branch: 'main', run_started_at: 'invalid'},
+                      {id: 71, run_attempt: 2, head_branch: 'main', run_started_at: new Date(NOW * 1000).toISOString()}]) {
+    const f = retryFixture({times: [NOW - HOUR]});
+    f.github.rest.actions.getWorkflowRunAttempt = async () => ({data});
+    await assert.rejects(run(f), /Cannot verify/);
+    assert.equal(f.dispatches.length, 0);
+  }
+});
+
+test('an unrelated branch cannot block the main publication check', async () => {
+  const f = fixture({jobs: [{id: 99, status: 'in_progress', head_branch: 'feature'}]});
+  assert.equal((await run(f)).action, 'dispatched');
 });
