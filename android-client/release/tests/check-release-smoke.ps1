@@ -31,3 +31,6 @@ try {
     if (@($report.checks | Where-Object { $_.id -eq 'android_project' -and $_.status -eq 'blocked' }).Count -ne 1) { throw 'Missing manifest was not blocked.' }
     Write-Host 'Release preflight checks passed: valid build setup, debug/example blockers, missing Android project, manual gates, source preservation.'
 } finally { Remove-Item -LiteralPath $root -Recurse -Force }
+# Expected blocked child checks exit 2. Consume that status only after every
+# assertion passes so the CI shell does not mistake it for this test's result.
+exit 0
