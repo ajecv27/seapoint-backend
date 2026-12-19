@@ -149,6 +149,22 @@ def fetch_bulletin(etag=None, last_modified=None):
         time.sleep(attempt + 1)
 
 
+def failure_reason(error):
+    """Report bounded source diagnostics, never exception URLs or server bodies."""
+    if isinstance(error, HTTPError):
+        return f'source_http_{error.code}'
+    if isinstance(error, (URLError, OSError)):
+        return 'source_unavailable'
+    if isinstance(error, ValueError):
+        return {
+            'Official forecast times are unreadable': 'bulletin_times_unreadable',
+            'Official forecast is outside its validity window': 'bulletin_outside_validity',
+            'Official bulletin issue moved backwards': 'bulletin_issue_regressed',
+            'No forecast to revalidate': 'no_bulletin_to_revalidate',
+        }.get(str(error), 'bulletin_invalid')
+    return 'source_check_failed'
+
+
 class OfficialWeatherService:
     def __init__(self, fetcher=None, clock=None, cache_seconds=60, retry_seconds=15):
         self.fetcher = fetcher or fetch_bulletin
@@ -159,6 +175,7 @@ class OfficialWeatherService:
         self._fetched_at = self._checked_at = self._next_check = None
         self._etag = self._last_modified = None
         self._error = False
+        self._error_reason = None
         self._updating = False
         self._done.set()
         self._poll_stop = threading.Event()
@@ -215,10 +232,12 @@ class OfficialWeatherService:
                 self._checked_at = now
                 self._next_check = min(expires, now + timedelta(seconds=self.cache_seconds))
                 self._error = False
-        except Exception:
+                self._error_reason = None
+        except Exception as error:
             with self._lock:
                 self._next_check = aware(self.clock()) + timedelta(seconds=self.retry_seconds)
                 self._error = True
+                self._error_reason = failure_reason(error)
         finally:
             with self._lock:
                 self._updating = False
@@ -238,6 +257,7 @@ class OfficialWeatherService:
                     'refresh_interval_s': self.cache_seconds,
                     'source_url': SOURCE, 'forecast': forecast, 'is_current': current,
                     'updating': self._updating, 'stale': stale,
+                    'error_reason': self._error_reason,
                     'fetched_at': iso(self._fetched_at) if self._fetched_at else None,
                     'checked_at': iso(self._checked_at) if self._checked_at else None,
                     'age_seconds': cache_age,

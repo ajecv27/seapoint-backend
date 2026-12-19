@@ -148,6 +148,33 @@ class WeatherCacheTests(unittest.TestCase):
             result=complete(service)
             self.assertEqual(result['forecast'],first['forecast'])
             self.assertEqual(result['fetched_at'],first['fetched_at'])
+
+    def test_source_failure_reason_is_bounded_and_cleared_after_recovery(self):
+        current=[NOW];failures=[HTTPError('https://source.invalid/private',503,
+            'provider response must not be exposed',{},None)]
+        def source(*args):
+            if failures:raise failures.pop()
+            return SourceResponse(HTML)
+        service=self.service(source,current=current)
+        failed=complete(service)
+        self.assertEqual(failed['error_reason'],'source_http_503')
+        self.assertIsNone(failed['checked_at'])
+        self.assertNotIn('private',str(failed))
+        current[0]+=timedelta(seconds=16)
+        recovered=complete(service)
+        self.assertIsNone(recovered['error_reason'])
+        self.assertEqual(recovered['forecast']['issued_at'],'2026-11-30T20:04:00+00:00')
+
+    def test_invalid_source_reason_distinguishes_dates_from_transport(self):
+        cases=[(b'<html>No bulletin</html>','bulletin_times_unreadable'),
+            (HTML.replace(b'on 30/11/2026',b'on 01/12/2026'),'bulletin_outside_validity')]
+        for body,reason in cases:
+            with self.subTest(reason=reason):
+                service=self.service(lambda *args:SourceResponse(body))
+                result=complete(service)
+                self.assertEqual(result['error_reason'],reason)
+                self.assertFalse(result['is_current'])
+                self.assertIsNone(result['checked_at'])
             self.assertTrue(result['stale'])
 
     def test_no_cache_source_failure_does_not_claim_no_alerts_or_fresh_forecast(self):
