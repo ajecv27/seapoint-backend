@@ -1,5 +1,8 @@
 from copy import deepcopy
+from contextlib import redirect_stderr
 from datetime import datetime, timedelta
+from io import StringIO
+import json
 import unittest
 from unittest.mock import patch
 
@@ -64,6 +67,66 @@ class SnapshotTests(unittest.TestCase):
              patch('official_alerts.OfficialAlertService', Alerts), \
              patch('official_snapshot.datetime', Clock):
             self.assertEqual(collect('AG', prior)['weather']['forecast'], weather['forecast'])
+
+    def test_collect_recovers_from_an_invalid_source_page_without_changing_source_times(self):
+        weather, alerts = self.payloads()
+        prior = build_snapshot('AG', weather, alerts, NOW)
+        before = deepcopy(prior)
+        # Bind each response independently: the first public page is invalid,
+        # the second is the real bulletin with its original issue and expiry.
+        services = [OfficialWeatherService(fetcher=lambda *args:SourceResponse(b'incomplete'),clock=lambda:NOW),
+                    OfficialWeatherService(fetcher=lambda *args:SourceResponse(HTML),clock=lambda:NOW)]
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):return NOW
+        log=StringIO()
+        with patch('official_weather.OfficialWeatherService',side_effect=services) as factory, \
+             patch('official_alerts.OfficialAlertService') as alert_service, \
+             patch('official_snapshot.datetime',Clock), \
+             patch('official_snapshot.time.sleep') as pause, redirect_stderr(log):
+            alert_service.return_value.snapshot.return_value=alerts
+            result=collect('AG',prior)
+        self.assertEqual(factory.call_count,2)
+        pause.assert_called_once_with(5)
+        self.assertEqual(json.loads(log.getvalue())['reason'],'bulletin_times_unreadable')
+        self.assertEqual(result['weather']['forecast'],weather['forecast'])
+        self.assertEqual(result['weather']['checked_at'],NOW.isoformat())
+        self.assertEqual(prior,before)
+        alert_service.assert_called_once()
+
+    def test_collect_stops_after_three_invalid_checks_without_publishing_or_reading_alerts(self):
+        weather, alerts = self.payloads()
+        prior=build_snapshot('AG',weather,alerts,NOW)
+        before=deepcopy(prior)
+        for body in [b'incomplete',HTML.replace(b'on 30/11/2026',b'on 01/12/2026')]:
+            with self.subTest(body=body[:10]):
+                services=[OfficialWeatherService(fetcher=lambda *args:SourceResponse(body),
+                    clock=lambda:NOW) for _ in range(3)]
+                log=StringIO()
+                with patch('official_weather.OfficialWeatherService',side_effect=services) as factory, \
+                     patch('official_alerts.OfficialAlertService') as alert_service, \
+                     patch('official_snapshot.time.sleep') as pause, redirect_stderr(log):
+                    with self.assertRaisesRegex(ValueError,'could not be checked'):
+                        collect('AG',prior)
+                self.assertEqual(factory.call_count,3)
+                self.assertEqual(pause.call_count,2)
+                entries=[json.loads(line) for line in log.getvalue().splitlines()]
+                self.assertEqual([entry['attempt'] for entry in entries],[1,2,3])
+                self.assertEqual(entries[-1]['status'],'failed')
+                alert_service.assert_not_called()
+                self.assertEqual(prior,before)
+
+    def test_retry_does_not_bypass_a_newer_published_bulletin(self):
+        weather, alerts=self.payloads()
+        prior=build_snapshot('AG',weather,alerts,NOW)
+        prior['weather']['forecast']['issued_at']='2026-11-30T21:00:00+00:00'
+        service=OfficialWeatherService(fetcher=lambda *args:SourceResponse(HTML),clock=lambda:NOW)
+        with patch('official_weather.OfficialWeatherService',return_value=service) as factory, \
+             patch('official_snapshot.time.sleep') as pause:
+            with self.assertRaisesRegex(ValueError,'cannot move back'):
+                collect('AG',prior)
+        factory.assert_called_once()
+        pause.assert_not_called()
 
 
 if __name__ == '__main__': unittest.main()

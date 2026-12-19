@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sys
+import time
 
 COUNTRIES = {'AG': {'name': 'Antigua and Barbuda',
     'source_url': 'https://www.antiguamet.com/Daily_FCast.html'}}
@@ -42,12 +43,23 @@ def collect(country='AG', previous=None):
     from official_weather import OfficialWeatherService
     if country not in COUNTRIES:
         raise ValueError('Unsupported official bulletin country')
-    service = OfficialWeatherService()
-    # Three bounded source attempts can take 27 seconds in a cold process.
-    # Do not abandon a healthy in-flight retry after the HTTP endpoint's 9s wait.
-    _, weather = service.bulletin(wait_seconds=32, wait_for_refresh=True)
-    if not weather['is_current'] or weather['stale']:
-        raise ValueError('The official country bulletin could not be checked')
+    # A source can briefly return an invalid page as well as a transport error.
+    # Retry the complete check, never stamp the previous snapshot as fresh.
+    # Each cold check includes at most three 8s source requests and bounded
+    # backoff; three 32s waits plus two 5s pauses fit the workflow's 5m limit.
+    for attempt in range(1, 4):
+        service = OfficialWeatherService()
+        _, weather = service.bulletin(wait_seconds=32, wait_for_refresh=True)
+        if weather['is_current'] and not weather['stale']:
+            break
+        reason = weather.get('error_reason') or (
+            'source_check_in_progress' if weather.get('updating') else 'bulletin_unavailable')
+        print(json.dumps({'status': 'retrying' if attempt < 3 else 'failed',
+            'country': country, 'attempt': attempt, 'reason': reason}),
+            file=sys.stderr, flush=True)
+        if attempt == 3:
+            raise ValueError(f'The official country bulletin could not be checked ({reason})')
+        time.sleep(5)
     if previous and previous.get('country_code') == country:
         old_issue = previous.get('weather', {}).get('forecast', {}).get('issued_at')
         if old_issue and weather['forecast']['issued_at'] < old_issue:
