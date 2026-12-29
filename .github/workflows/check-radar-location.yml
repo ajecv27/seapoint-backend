@@ -1,0 +1,53 @@
+name: Check radar location update
+on:
+  pull_request:
+    paths: ['android-client/radar-location/**', 'android-client/radar-location-update.ps1', '.github/workflows/check-radar-location.yml']
+  push:
+    branches: [main]
+    paths: ['android-client/radar-location/**', 'android-client/radar-location-update.ps1', '.github/workflows/check-radar-location.yml']
+permissions:
+  contents: read
+jobs:
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse updater on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens = $null; $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'android-client/radar-location-update.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw ($errors | Out-String) }
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validation SDK
+        run: |
+          git clone --depth 1 --branch 3.44.0 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Prepare isolated public client validation
+        run: |
+          mkdir -p .radar-validation/lib .radar-validation/test
+          cp android-client/radar-location/radar_screen.dart android-client/radar-location/radar_location.dart .radar-validation/lib/
+          cp android-client/radar-location/radar_location_test.dart .radar-validation/test/
+          cat > .radar-validation/pubspec.yaml <<'PUB'
+          name: seapoint
+          environment:
+            sdk: '>=3.4.0 <4.0.0'
+          dependencies:
+            flutter:
+              sdk: flutter
+            geolocator: ^14.1.2
+            webview_flutter: ^4.14.1
+          dev_dependencies:
+            flutter_test:
+              sdk: flutter
+          PUB
+      - run: flutter pub get
+        working-directory: .radar-validation
+      - run: flutter analyze --no-pub
+        working-directory: .radar-validation
+      - run: flutter test --no-pub
+        working-directory: .radar-validation
