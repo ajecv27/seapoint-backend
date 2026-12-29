@@ -49,13 +49,13 @@ button,input{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:tran
 <div id="notice" class="notice" role="status">Loading observed radar…</div>
 <div class="map-tools" aria-label="Map controls">
 <button id="zoom-in" class="round" aria-label="Zoom in">+</button><button id="zoom-out" class="round" aria-label="Zoom out">−</button>
-<button id="recenter" class="round" aria-label="Center on selected location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg></button>
+<button id="recenter" class="round" aria-label="Find my current location"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg></button>
 </div>
 <button id="info-toggle" class="round" aria-label="Map information and credits" aria-controls="source-panel" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg></button>
 <section id="source-panel" hidden aria-labelledby="source-title"><button id="source-close" aria-label="Close map details">×</button><h2 id="source-title">Map information &amp; credits</h2><div id="availability" role="status">Checking weather data…</div>
 <p><a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a> supplies recent observed radar. Coverage varies.</p>
 <p><a href="https://www.data.gouv.fr/datasets/paquets-arome-outre-mer-antilles-resolution-0-025deg" target="_blank" rel="noopener">Météo-France AROME Antilles</a> supplies the regional forecast on a 2.5 km grid. It shows mean rain rate over each preceding forecast hour. Source: Météo-France, Etalab Open Licence 2.0.</p><p><a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank" rel="noopener">NOAA GFS</a> supplies worldwide rain in the published map, the final hours of the rolling 48-hour outlook, and the fallback outside the finer regional data. Its grid is approximately 28 km and shows instantaneous precipitation rate in water-equivalent mm/h; colder regions can include frozen precipitation. Model changes fade between their real images; cell movement is inferred only within one model run. Motion interpolation adds no forecast resolution.</p>
-<p id="coverage-details">Forecast coverage: eastern Caribbean, 10–23°N and 68–55°W. Forecast rain rates use mm/h. The timeline moves from observed radar into model forecasts; the label and legend identify each source.</p><p id="model-run"></p><p id="basemap-status">Loading map…</p><p>Map data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>. Map service: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>. Terrain shading: Esri, USGS, NOAA.</p>
+<p>Zoom in to see communities and streets. Zooming does not increase the weather model resolution. A grey point is the selected weather location; a blue point is a device location with its reported accuracy.</p><p id="coverage-details">Forecast coverage: eastern Caribbean, 10–23°N and 68–55°W. Forecast rain rates use mm/h. The timeline moves from observed radar into model forecasts; the label and legend identify each source.</p><p id="model-run"></p><p id="basemap-status">Loading map…</p><p>Map data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>. Map service: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>. Terrain shading: Esri, USGS, NOAA.</p>
 </section>
 <footer id="player" aria-label="Animation controls"><div class="player-row">
 <button id="play" aria-label="Play animation" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 14 8-14 8Z" fill="currentColor" stroke="none"/></svg></button><div class="time-block"><div id="clock">Loading radar</div><div id="detail">Observed rain</div></div>
@@ -67,7 +67,7 @@ button,input{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:tran
 'use strict';
 const config=__CONFIG__;
 document.title='SeaPoint Rain Map · '+config.name;
-const map=L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:.5,zoomDelta:.5}).setView([config.lat,config.lon],10.5);
+const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:2,maxZoom:18,zoomSnap:.5,zoomDelta:1}).setView([config.lat,config.lon],10.5);
 let flatBasemap=null,terrainLayer=null,optionalDisposed=false;
 const optionalResources=new Map();
 function optionalResource(url,stylesheet=false){
@@ -104,7 +104,7 @@ function loadTerrain(){
  if(optionalDisposed||terrainLayer)return;
  map.createPane('terrain');map.getPane('terrain').style.zIndex=250;
  map.getPane('terrain').style.mixBlendMode='multiply';map.getPane('terrain').style.pointerEvents='none';
- terrainLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',{pane:'terrain',opacity:.24,maxNativeZoom:16,maxZoom:12,attribution:'Terrain: Esri, USGS, NOAA'}).addTo(map);
+ terrainLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',{pane:'terrain',opacity:.24,maxNativeZoom:16,maxZoom:18,attribution:'Terrain: Esri, USGS, NOAA'}).addTo(map);
 }
 async function loadOptionalMap(attempt=0){
  try{
@@ -117,7 +117,41 @@ async function loadOptionalMap(attempt=0){
   if(!attempt)setTimeout(()=>{if(!optionalDisposed)loadOptionalMap(1);},5000);
  }
 }
-L.circleMarker([config.lat,config.lon],{pane:'markerPane',radius:8,color:'#fff',weight:3,fillColor:'#1498ff',fillOpacity:1}).addTo(map).bindPopup(document.createTextNode(config.name));
+// The dashboard coordinate is a selected forecast place, never a GPS fix.
+const selectedMarker=L.circleMarker([config.lat,config.lon],{pane:'markerPane',radius:6,color:'#fff',weight:2,fillColor:'#8996a2',fillOpacity:1}).addTo(map).bindPopup(document.createTextNode('Selected weather location: '+config.name));
+let gpsMarker=null,gpsAccuracy=null,locationPending=false,locationTimer=null;
+const locationStatus=document.createElement('div');locationStatus.id='location-status';locationStatus.className='notice';locationStatus.style.top='66px';locationStatus.setAttribute('role','status');locationStatus.hidden=true;document.body.appendChild(locationStatus);
+function locationMessage(text){locationStatus.textContent=text;locationStatus.hidden=false;}
+function finishLocation(){clearTimeout(locationTimer);locationPending=false;document.getElementById('recenter').disabled=false;document.getElementById('recenter').removeAttribute('aria-busy');}
+window.seapointLocationError=reason=>{
+ finishLocation();
+ const messages={denied:'Location permission is off. Allow precise location for SeaPoint in phone settings.',disabled:'Turn on your phone location service, then try again.',timeout:'Could not get a fresh location. Move near a window or outdoors and try again.',unsupported:'Update SeaPoint to enable phone location on this map.'};
+ locationMessage(messages[reason]||'Current location is unavailable. Try again.');
+};
+window.seapointSetLocation=fix=>{
+ if(!locationPending)return false;
+ const {lat,lon,accuracy,timestamp}=fix||{},age=Date.now()-timestamp;
+ if(![lat,lon,accuracy,timestamp].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||accuracy<0||age>30000||age< -5000){window.seapointLocationError('timeout');return false;}
+ finishLocation();if(map.hasLayer(selectedMarker))map.removeLayer(selectedMarker);
+ if(!gpsMarker)gpsMarker=L.circleMarker([lat,lon],{pane:'markerPane',radius:8,color:'#fff',weight:3,fillColor:'#1498ff',fillOpacity:1}).addTo(map);
+ else gpsMarker.setLatLng([lat,lon]);
+ gpsMarker.setStyle({fillColor:'#1498ff'});
+ if(!gpsAccuracy)gpsAccuracy=L.circle([lat,lon],{radius:accuracy,color:'#4ab6ff',weight:1,fillOpacity:.1,interactive:false}).addTo(map);
+ else gpsAccuracy.setLatLng([lat,lon]).setRadius(accuracy);
+ const label=(accuracy>100?'Approximate location':'Current location')+' · accuracy ±'+Math.max(1,Math.round(accuracy))+' m';gpsMarker.bindPopup(document.createTextNode(label));locationMessage(label);
+ const zoom=accuracy>100?Math.min(16,map.getBoundsZoom(gpsAccuracy.getBounds(),false,L.point(70,200))):Math.max(map.getZoom(),16);
+ map.setView([lat,lon],Math.min(18,zoom));return true;
+};
+function requestLocation(){
+ if(locationPending)return;
+ if(gpsMarker){gpsMarker.setStyle({fillColor:'#8996a2'});gpsMarker.bindPopup(document.createTextNode('Previous device location; requesting a fresh fix.'));}
+ locationPending=true;document.getElementById('recenter').disabled=true;document.getElementById('recenter').setAttribute('aria-busy','true');locationMessage('Finding your current location…');
+ locationTimer=setTimeout(()=>window.seapointLocationError(window.SeaPointRadar&&!window.seapointNativeLocation?'unsupported':'timeout'),25000);
+ if(window.SeaPointRadar){window.SeaPointRadar.postMessage('locate');return;}
+ if(!navigator.geolocation){window.seapointLocationError('unsupported');return;}
+ navigator.geolocation.getCurrentPosition(position=>window.seapointSetLocation({lat:position.coords.latitude,lon:position.coords.longitude,accuracy:position.coords.accuracy,timestamp:position.timestamp}),error=>window.seapointLocationError(error.code===1?'denied':error.code===3?'timeout':'unavailable'),{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+window.seapointEnableNativeLocation=()=>{if(window.seapointNativeLocation)return;window.seapointNativeLocation=true;requestLocation();};
 const $=id=>document.getElementById(id);
 const timeFormatter=new Intl.DateTimeFormat('en-US',{timeZone:'America/Antigua',weekday:'short',hour:'numeric',minute:'2-digit'});
 const format=t=>timeFormatter.format(new Date(t*1000));
@@ -314,7 +348,7 @@ function frameLayer(frame){
    layer=L.imageOverlay(frame.url,frame.bounds||forecastMeta.bounds,{opacity:0,interactive:false,className:'rain-overlay',attribution:provider(frame)==='arome-antilles'?'Forecast: Météo-France, Etalab Open Licence 2.0':'Forecast: NOAA GFS'});
    layer.once('load',()=>finish(true));layer.once('error',()=>finish(false));
   }else{
-   layer=L.tileLayer(frame.url,{opacity:0,tileSize:256,maxNativeZoom:7,maxZoom:12,className:'rain-overlay',attribution:'Radar: RainViewer'});
+   layer=L.tileLayer(frame.url,{opacity:0,tileSize:256,maxNativeZoom:7,maxZoom:18,className:'rain-overlay',attribution:'Radar: RainViewer'});
    layer.on('tileload',()=>{successes++;});layer.once('load',()=>finish(successes>0));
    layer.on('load',()=>{
     if(motionWanted&&(motionWanted.first===layer||motionWanted.second===layer)&&motionFailures.has(motionWanted.id)){
@@ -556,14 +590,14 @@ function refreshAfterResume(){
 }
 // These run inside the hosted page, so a phone recovers independently of the
 // original laptop or a native WebView lifecycle callback.
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPlaying(false);else refreshAfterResume();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPlaying(false);else{refreshAfterResume();if(window.seapointNativeLocation)requestLocation();}});
 window.addEventListener('online',refreshAfterResume);
 window.addEventListener('pageshow',refreshAfterResume);
 window.addEventListener('focus',()=>{if(!document.hidden)refreshAfterResume();});
 loadObserved();loadForecast();setInterval(loadObserved,300000);setInterval(loadForecast,900000);
 setInterval(()=>{publishReadyFrames(!loading&&!activationPromise);updateNowMarker();scheduleForecastRetry();},60000);
 $('zoom-in').onclick=()=>map.zoomIn();$('zoom-out').onclick=()=>map.zoomOut();
-$('recenter').onclick=()=>map.setView([config.lat,config.lon],10.5);
+$('recenter').onclick=requestLocation;
 // Let the basic map and controls paint before optional GPU/map resources load.
 requestAnimationFrame(()=>{notify();loadOptionalMap();loadOptionalMotion();});
 $('jump-latest').onclick=()=>{if(!active.length)return;setPlaying(false);firstPlay=false;position=radarFrames.length?observationEnd():Math.min(timelineEnd,Math.max(Date.now()/1000,timelineStart));render();};
